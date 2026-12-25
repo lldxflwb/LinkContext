@@ -1,0 +1,37 @@
+import {limits,check,rpc} from './util.js'
+
+export async function readFile(spec,signal,progress) {
+  check(signal)
+  if (spec.format==='markdown') {
+    if (spec.mime!=='text/markdown' || !/^context(?:-\d+)?\.md$/.test(spec.name) ||
+        typeof spec.content!=='string' || !spec.content || spec.bytes>limits.document) throw Error('资料文档无效或过大')
+    const file=new File([spec.content],spec.name,{type:spec.mime})
+    if (file.size!==spec.bytes) throw Error('资料文档与预览不一致')
+    progress?.(1)
+    return file
+  }
+  if (!spec.bytes || spec.bytes>limits.video) throw Error('临时文件大小异常')
+  const parts=[]
+  for (let offset=0;offset<spec.bytes;offset+=limits.part) {
+    check(signal)
+    const data=await rpc('part',{job:spec.job,ref:spec.fileRef,offset})
+    check(signal)
+    const raw=atob(data)
+    if (raw.length!==Math.min(limits.part,spec.bytes-offset)) throw Error('传输中断，请重新读取')
+    const bytes=new Uint8Array(raw.length)
+    for (let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i)
+    parts.push(bytes)
+    progress?.((offset+bytes.length)/spec.bytes)
+  }
+  return new File(parts,spec.name,{type:spec.mime})
+}
+
+export async function download(spec,signal) {
+  const file=await readFile(spec,signal)
+  const url=URL.createObjectURL(file)
+  const a=document.createElement('a')
+  a.href=url
+  a.download=spec.name
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(url),30000)
+}

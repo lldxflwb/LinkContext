@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="icon" href="../icons/48.png">
+  <title>LinkContext · 规则与发送设置</title>
+  <link rel="stylesheet" href="index.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="bar">
+      <div class="identity">
+        <img src="../icons/mark.svg" width="28" height="28" alt="">
+        <span class="wordmark">LinkContext</span>
+      </div>
+      <div class="barRight">
+        <span class="savedWrap"><span class="savedDot" aria-hidden="true"></span><span id="saved" role="status">偏好仅保存在本机</span></span>
+        <span class="version" id="version"></span>
+      </div>
+    </div>
+  </header>
+  <main>
+    <section class="masthead">
+      <div class="title">
+        <h1>链接上下文</h1>
+        <p>把原帖的文字、图片和视频资料带入提问。</p>
+      </div>
+      <nav class="segNav" aria-label="规则类型">
+        <a href="#get" id="nav-get">获取</a>
+        <a href="#attach" id="nav-attach">附加</a>
+      </nav>
+    </section>
+    <div id="body"></div>
+    <footer>
+      <span id="privacy" class="privacyIcon"></span>
+      <span>不保存问题或对话历史。读取链接时会访问来源网站，所选资料在加入草稿或发送时才会交给聊天平台。</span>
+    </footer>
+  </main>
+  <script src="index.js"></script>
+</body>
+</html>

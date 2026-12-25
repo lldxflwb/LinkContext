@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict'
+import {harness} from './harness.mjs'
+import {link} from './fixtures/x.mjs'
+import {writeFile} from 'node:fs/promises'
+const viewports=[[320,650],[360,740],[390,850],[540,720],[620,750],[768,680],[1024,768],[1280,800],[1440,900],[1170,440]]
+const report=[]
+const h=await harness()
+let scheme
+async function check(page,state) {
+  for(const [width,height] of viewports) {
+    await page.setViewportSize({width,height})
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))))
+    const issue=await page.evaluate(({state,scheme})=>{
+      const root=document.querySelector('linkcontext-preview')?.shadowRoot||document
+      const surface=root.querySelector('dialog[open]')||root.querySelector('.sheet')||document.documentElement
+      const rect=surface.getBoundingClientRect()
+      const out=[]
+      if (root!==document && !root.querySelector('.wrap.'+scheme)) out.push('未正确匹配页面主题')
+      if (root===document && !matchMedia('(prefers-color-scheme: '+scheme+')').matches) out.push('管理页主题不符')
+      if (surface.scrollWidth>surface.clientWidth+1) out.push('内容横向溢出 '+(surface.scrollWidth-surface.clientWidth)+'px')
+      // Opening permission details can scroll an ordinary settings document.
+      // Only a fixed sheet or modal must stay fully inside the viewport.
+      const page=surface===document.documentElement
+      if (rect.left<0 || rect.right>innerWidth+.5) out.push('横向超出视口')
+      if ((page?rect.top+scrollY:rect.top)<-.5 || (!page && rect.bottom>innerHeight+.5)) out.push('纵向超出视口')
+      if (['hint','video','multi','fallback','unsupported'].includes(state)) {
+        const target=document.querySelector('form').getBoundingClientRect()
+        if (rect.bottom>target.top && rect.top<target.bottom) out.push('遮挡提问框')
+      }
+      const elements=surface.querySelectorAll('select,button,input,a,.tierTitle,.compactHint,.mediaNote,.fileName,.tierFlow')
+      for (const el of elements) {
+        if (!el.getClientRects().length) continue
+        const r=el.getBoundingClientRect()
+        if (r.left<rect.left-1 || r.right>rect.right+1) out.push('控件越界 '+(el.ariaLabel || el.textContent).slice(0,30))
+        if (el.matches('.compactHint,button,.mediaNote,.fileName') && el.scrollWidth>el.clientWidth+1) out.push('控件内容截断 '+el.textContent.slice(0,30))
+      }
+      return [...new Set(out)]
+    },{state,scheme})
+    if (issue.length) {
+      console.log('FAIL',scheme,state,width,height,issue)
+      await page.screenshot({path:'.work/layout-'+scheme+'-'+state+'-'+width+'.png',animations:'disabled'})
+    }
+    report.push({scheme,state,width,height,issue})
+  }
+}
+async function exercise() {
+  await h.settings({global:'ask'})
+  const page=await h.context.newPage()
+  await page.emulateMedia({colorScheme:scheme})
+  await page.goto(h.optionsURL)
+  await page.getByText('测试获取规则').waitFor()
+  await check(page,'source')
+  await page.getByLabel('测试帖子链接').fill(link('multi'))
+  await page.getByRole('button',{name:'读取并预览'}).click()
+  await page.getByText('清除测试资料').waitFor({timeout:15000})
+  await page.getByText('图片说明',{exact:true}).first().click()
+  await page.getByText('查看站点权限与用途',{exact:true}).click()
+  await check(page,'source-result')
+  await page.getByRole('link',{name:'附加',exact:true}).click()
+  await page.getByText('全局附加方式').waitFor()
+  await check(page,'settings')
+  await page.getByLabel('ChatGPT 发送方式').selectOption('auto')
+  await page.getByLabel('ChatGPT 触发时机').waitFor()
+  await check(page,'advanced')
+  await page.close()
+  await h.settings({global:'ask'})
+  const p=await h.newPage('chatgpt')
+  await p.page.emulateMedia({colorScheme:scheme})
+  if (scheme==='dark') await p.page.addStyleTag({content:'body,form{background:#16161a;color:white}'})
+  await p.page.addStyleTag({content:'form{left:max(8px,calc(50% - 360px));width:min(720px,calc(100% - 16px));bottom:min(5%,50px)}#decoy{display:none}'})
+  await p.draft('检查资料 '+link('video'))
+  await p.panel.getByText('忽略',{exact:true}).waitFor()
+  await check(p.page,'hint')
+  await h.settings({global:'confirm'})
+  await p.panel.getByText('重新读取',{exact:true}).waitFor({timeout:15000})
+  await check(p.page,'video')
+  await p.send.click()
+  await p.panel.locator('dialog').waitFor()
+  await check(p.page,'review')
+  await p.panel.locator('dialog').getByRole('button',{name:'取消'}).click()
+  await p.draft('对比这组图片 '+link('multi'))
+  await p.panel.getByText('1 条资料 · 4 个附件').waitFor({timeout:15000})
+  await check(p.page,'multi')
+  await p.page.close()
+  const text=await h.newPage('chatgpt','noFile')
+  await text.page.emulateMedia({colorScheme:scheme})
+  await text.page.addStyleTag({content:'form{left:max(8px,calc(50% - 360px));width:min(720px,calc(100% - 16px));bottom:min(5%,50px)}#decoy{display:none}'+(scheme==='dark'?'body,form{background:#16161a;color:white}':'')})
+  await text.draft('只追加正文 '+link('photo'))
+  await text.panel.getByText('正文将注明该媒体未附加。').waitFor({timeout:15000})
+  await check(text.page,'fallback')
+  await h.settings({global:'confirm',fallbackInline:false})
+  await text.panel.getByText('本次直接追加正文',{exact:true}).waitFor()
+  await check(text.page,'unsupported')
+  await text.page.close()
+  assert.equal(h.errors.length,0)
+}
+try {
+  for (scheme of ['light','dark']) await exercise()
+} finally {
+  await h.context.close()
+  await writeFile('.work/layout-results.json',JSON.stringify(report,null,2))
+}
+console.log('视口布局测试',report.filter(x=>!x.issue.length).length+'/'+report.length)
+assert.equal(report.filter(x=>x.issue.length).length,0)

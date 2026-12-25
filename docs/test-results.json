@@ -1,0 +1,2044 @@
+{
+  "version": "1.1.0",
+  "date": "2026-12-25",
+  "scope": "模拟网页与本机服务。真实账号预览的验证范围见 testing.md。",
+  "command": "npm test",
+  "environment": {
+    "node": "v23.9.0",
+    "chromium": "156.0.8078.4",
+    "playwright": "1.64.1",
+    "ffmpeg": "8.1"
+  },
+  "summary": {
+    "unit": 30,
+    "browser": 91,
+    "layout": 200,
+    "failed": 0
+  },
+  "sha256": {
+    "extension/content.js": "807d1c8355f59a0298917f4f0c19e3d5ccf53d465aff6fd70a1ff943bb619c4a",
+    "extension/icons/128.png": "9a79ac3ce42b5eeebd4043b90cd1f068ecd77516f4637ec666294a3bac2bfe21",
+    "extension/icons/16.png": "4ce800ea467de97226376fedc16e7739c3c821e9e5c8d1237eb5c5a1f334b90a",
+    "extension/icons/32.png": "c1698d09ddcaff4ae9a7301c1cd8de64df2d3a16058193d6218603bc53e59a25",
+    "extension/icons/48.png": "40cedd5a9f13d9ed16724631d783c8d8162f5b93225eedcf100fc35536e914b6",
+    "extension/icons/mark.svg": "fcd475ae45e102019894f79c60b8e56aae01f5af60fe42f0fd28a7c1f458b74d",
+    "extension/manifest.json": "e9c20cafd2cc6c0e25cf57a527840a3042d18798316112a94bfb8a7b6606e4a7",
+    "extension/offscreen/index.html": "c8c5c47b0b45022bd54f4086ff76ba24e72d5c92dbb4ac8c7b2c303832ea5cd3",
+    "extension/offscreen/index.js": "d3ae8d1ecd75f7799c8c0098f3c70a500ce892f03c78bdd036dfb08fe594d6a7",
+    "extension/options/index.css": "66317f669b392626ec3b61cde7fe78430218c7145974531b07094fb9e50a479f",
+    "extension/options/index.html": "3d6fd139696de74e855f11f8cd0522c3a449e9e56b284427e75d6f1837d69601",
+    "extension/options/index.js": "4c8889cf35b21d09bb3ab3643be335a37ac0a22bc79d36bed8b9eb4fe11a5df0",
+    "extension/worker.js": "29341ff26f5030b3f065efa0108e365c3fd80148c32a4c2a3e445cedee725ab4"
+  },
+  "unit": [
+    {
+      "title": "X 编号全程保持字符串，兼容分享参数、旧域名、i/web、图片和视频路径",
+      "ok": true,
+      "ms": 0.702875
+    },
+    {
+      "title": "拒绝凭据、非网页协议、路径、端口和伪造域名",
+      "ok": true,
+      "ms": 0.529375
+    },
+    {
+      "title": "中文标点、无协议、重复链接和富文本按出现顺序归并",
+      "ok": true,
+      "ms": 1.054417
+    },
+    {
+      "title": "规则优先级排序稳定，单条链接只选择一个获取适配器",
+      "ok": true,
+      "ms": 0.187042
+    },
+    {
+      "title": "既有引用块和块内引用不触发二次读取，其他新增链接仍然识别",
+      "ok": true,
+      "ms": 0.3345
+    },
+    {
+      "title": "旧稿中的来源已停用或移除时，引用里的链接仍不被重新读取",
+      "ok": true,
+      "ms": 0.151875
+    },
+    {
+      "title": "伪造边界、回车、换行、方向控制符和媒体临时链接不能越过引用区",
+      "ok": true,
+      "ms": 0.232333
+    },
+    {
+      "title": "仅提示为默认，平台可以独立设置，未知值不能启用自动发送",
+      "ok": true,
+      "ms": 0.160125
+    },
+    {
+      "title": "计划优先 MP4 或取帧，每个视频仅一种形式，正文内不混入文件引用",
+      "ok": true,
+      "ms": 0.644333
+    },
+    {
+      "title": "封面不自动替代视频，超限、无入口、缺失或无正文时保守处理",
+      "ok": true,
+      "ms": 1.163584
+    },
+    {
+      "title": "图片取消、跳过来源和外部说明清单只包含最终选择",
+      "ok": true,
+      "ms": 0.179417
+    },
+    {
+      "title": "媒体优先选择当前提问框的专用入口",
+      "ok": true,
+      "ms": 0.207041
+    },
+    {
+      "title": "媒体地址限制到 HTTPS、指定路径及主机，禁止凭据、端口和重定向代理",
+      "ok": true,
+      "ms": 0.345167
+    },
+    {
+      "title": "不信任扩展名，检查文件签名和媒体 MIME",
+      "ok": true,
+      "ms": 0.078792
+    },
+    {
+      "title": "流式读取在响应头虚报体积、文件截断及取消时终止",
+      "ok": true,
+      "ms": 10.301
+    },
+    {
+      "title": "公开摘要需匹配主帖和时间链接 ID，结果不执行来源 HTML",
+      "ok": true,
+      "ms": 0.366083
+    },
+    {
+      "title": "取帧时间严格递增，最后三秒覆盖多个采样点",
+      "ok": true,
+      "ms": 0.187583
+    },
+    {
+      "title": "生产包限制域名、隔离执行且无外部可连接接口和远程脚本",
+      "ok": true,
+      "ms": 4.606042
+    },
+    {
+      "title": "连续英文分隔链接与附件说明内的链接不混淆",
+      "ok": true,
+      "ms": 0.226125
+    },
+    {
+      "title": "拒绝异常字节数与格式冲突的文件引用",
+      "ok": true,
+      "ms": 0.087834
+    },
+    {
+      "title": "旧设置沿用发送档位，默认 Markdown 与自动追加开关独立",
+      "ok": true,
+      "ms": 1.14725
+    },
+    {
+      "title": "单个 UTF-8 文档合并来源，保留顺序与图片索引，跳过的内容和问题不入文档",
+      "ok": true,
+      "ms": 1.577292
+    },
+    {
+      "title": "外部 Markdown、图片说明和 HTML 无法注入图片、标题或可执行标签",
+      "ok": true,
+      "ms": 0.211792
+    },
+    {
+      "title": "同名文档和原图另行命名，引用与实物名称严格相同",
+      "ok": true,
+      "ms": 0.293416
+    },
+    {
+      "title": "长图片说明另起一行，原文件名先展示，说明完整保留",
+      "ok": true,
+      "ms": 0.414708
+    },
+    {
+      "title": "文档计入附件上限，编辑器字数上限只计算实际提问",
+      "ok": true,
+      "ms": 2.403208
+    },
+    {
+      "title": "暂时禁用与永不支持的入口分开处理，损坏或超限媒体不能自动省略",
+      "ok": true,
+      "ms": 0.29625
+    },
+    {
+      "title": "文档只交给匹配的入口，图片优先媒体专用入口",
+      "ok": true,
+      "ms": 0.147666
+    },
+    {
+      "title": "生成的文档只能使用安全文件名，拒绝越界、错误类型和大小",
+      "ok": true,
+      "ms": 0.504375
+    },
+    {
+      "title": "已验证的资料只在对应草稿附件存在时去重，缺一项触发核对",
+      "ok": true,
+      "ms": 0.477625
+    }
+  ],
+  "browser": [
+    {
+      "title": "生产包 · 默认只提示，零读帖、零附加，原生发送一次",
+      "ok": true,
+      "ms": 1750
+    },
+    {
+      "title": "生产包 · 未授权时二档阻止发送，不访问 X",
+      "ok": true,
+      "ms": 1969
+    },
+    {
+      "title": "生产包 · 实际设置页选择两个平台的不同偏好",
+      "ok": true,
+      "ms": 256
+    },
+    {
+      "title": "生产包 · 关闭并重启 Chromium，平台偏好仍生效",
+      "ok": true,
+      "ms": 99
+    },
+    {
+      "title": "自动文档 · 真实粘贴倒计时后只提交一次，保持原文",
+      "ok": true,
+      "ms": 7371
+    },
+    {
+      "title": "自动文档 · 倒计时中关闭回退开关，未开始的正文追加立即停止",
+      "ok": true,
+      "ms": 6389
+    },
+    {
+      "title": "自动文档 · 仅能确认原文而缺少文档回执时禁止重发",
+      "ok": true,
+      "ms": 19950
+    },
+    {
+      "title": "附件核验 · 原图失败不交付文档，不自动换成正文",
+      "ok": true,
+      "ms": 2650
+    },
+    {
+      "title": "附件核验 · 文档被拒后手动重试不重复上传图片，停在草稿",
+      "ok": true,
+      "ms": 6349
+    },
+    {
+      "title": "附件核验 · 文档上传被拒，明确选择改为仅追加文字后不再上传",
+      "ok": true,
+      "ms": 3438
+    },
+    {
+      "title": "附件核验 · 相似文件名无法冒充文档完成",
+      "ok": true,
+      "ms": 2582
+    },
+    {
+      "title": "附件核验 · 原生发送前删除一张配图会提示，禁止重复附加",
+      "ok": true,
+      "ms": 5973
+    },
+    {
+      "title": "附件核验 · 草稿再添加链接，只读取新链接且不占用已有文件名",
+      "ok": true,
+      "ms": 7988
+    },
+    {
+      "title": "附件核验 · 旧草稿已有同名文档时暂停自动模式，明确选择才另加",
+      "ok": true,
+      "ms": 3891
+    },
+    {
+      "title": "文档核对 · 多来源去重、逐图选择和下载与提交逐字节一致",
+      "ok": true,
+      "ms": 7674
+    },
+    {
+      "title": "文档核对 · 取消不写入不上传，另一平台可单独设置资料形式",
+      "ok": true,
+      "ms": 6157
+    },
+    {
+      "title": "文档核对 · 暂时禁用的文件入口不能触发自动回退",
+      "ok": true,
+      "ms": 4210
+    },
+    {
+      "title": "文档核对 · 预览后入口消失，不擅自改写或上传",
+      "ok": true,
+      "ms": 3392
+    },
+    {
+      "title": "文档核对 · 不支持文件时，确认前只预览内联内容，取消无副作用",
+      "ok": true,
+      "ms": 3086
+    },
+    {
+      "title": "Markdown · chatgpt 默认只提示，点击后图文入稿，发送时不重复读取或上传",
+      "ok": true,
+      "ms": 6238
+    },
+    {
+      "title": "Markdown · chatgpt 自动提交保留原文，视频只选一种且文档索引一致",
+      "ok": true,
+      "ms": 7157
+    },
+    {
+      "title": "无文件入口 · chatgpt 开启回退直接追加正文，明确图片未附加",
+      "ok": true,
+      "ms": 3627
+    },
+    {
+      "title": "Markdown · gemini 默认只提示，点击后图文入稿，发送时不重复读取或上传",
+      "ok": true,
+      "ms": 6265
+    },
+    {
+      "title": "Markdown · gemini 自动提交保留原文，视频只选一种且文档索引一致",
+      "ok": true,
+      "ms": 7073
+    },
+    {
+      "title": "无文件入口 · gemini 开启回退直接追加正文，明确图片未附加",
+      "ok": true,
+      "ms": 3654
+    },
+    {
+      "title": "仅图片入口 · 自动回退为正文，原图照常交付且只发一次",
+      "ok": true,
+      "ms": 5375
+    },
+    {
+      "title": "无文件入口 · 回退关闭时暂停，可仅本次改为直接追加正文",
+      "ok": true,
+      "ms": 2918
+    },
+    {
+      "title": "无文件入口 · 纯图、图片读取失败和仅封面都不会变成仅链接发送",
+      "ok": true,
+      "ms": 7728
+    },
+    {
+      "title": "管理页 · 真实控件检测使用内置样例，零访问、零上传、零发送",
+      "ok": true,
+      "ms": 414
+    },
+    {
+      "title": "管理页 · X 样例独立读取，拒绝回复、头像和引用帖媒体",
+      "ok": true,
+      "ms": 1945
+    },
+    {
+      "title": "管理页 · 并行测试两种来源，改写链接清除旧任务，保留另一条结果",
+      "ok": true,
+      "ms": 2100
+    },
+    {
+      "title": "chatgpt · 默认档主动附加，仅草稿，原问题和已有文件保留",
+      "ok": true,
+      "ms": 5834
+    },
+    {
+      "title": "chatgpt · 先读后确认，取消无副作用，再确认只发一次",
+      "ok": true,
+      "ms": 7638
+    },
+    {
+      "title": "chatgpt · 发送时才读取，同一视频自动按平台选一种形式",
+      "ok": true,
+      "ms": 7958
+    },
+    {
+      "title": "gemini · 默认档主动附加，仅草稿，原问题和已有文件保留",
+      "ok": true,
+      "ms": 5874
+    },
+    {
+      "title": "gemini · 先读后确认，取消无副作用，再确认只发一次",
+      "ok": true,
+      "ms": 7640
+    },
+    {
+      "title": "gemini · 发送时才读取，同一视频自动按平台选一种形式",
+      "ok": true,
+      "ms": 7957
+    },
+    {
+      "title": "多条链接 · 多图逐项选择、调整顺序、规范 ID 去重",
+      "ok": true,
+      "ms": 7154
+    },
+    {
+      "title": "纯图片帖 · 无正文也能发送，已上传图像在清单中",
+      "ok": true,
+      "ms": 4588
+    },
+    {
+      "title": "Gemini · 页面不支持 MP4 时选本地拼图",
+      "ok": true,
+      "ms": 6526
+    },
+    {
+      "title": "Gemini · 主动切换视频形式，草稿只附加选择的取帧图",
+      "ok": true,
+      "ms": 7359
+    },
+    {
+      "title": "chatgpt · 超过 9000 字的长文保留首尾，编辑器接受完整草稿",
+      "ok": true,
+      "ms": 3851
+    },
+    {
+      "title": "gemini · 超过 9000 字的长文保留首尾，编辑器接受完整草稿",
+      "ok": true,
+      "ms": 3839
+    },
+    {
+      "title": "仅封面 · 自动发送暂停，手动选仅文字不附封面",
+      "ok": true,
+      "ms": 4026
+    },
+    {
+      "title": "中止读取 · 不可见、删除、错误类型均不发送",
+      "ok": true,
+      "ms": 3627
+    },
+    {
+      "title": "不能接管的编辑器 · 仅提示加入草稿，不与原站竞争",
+      "ok": true,
+      "ms": 1029
+    },
+    {
+      "title": "跳过与普通提问 · 不影响原站发送",
+      "ok": true,
+      "ms": 3210
+    },
+    {
+      "title": "中文组词、Shift+Enter、合成事件、旧草稿恢复均不自动发送",
+      "ok": true,
+      "ms": 4067
+    },
+    {
+      "title": "富文本锚点 · 识别不显示 URL 的链接，保留原标签",
+      "ok": true,
+      "ms": 3864
+    },
+    {
+      "title": "拖入链接 · 识别原站接收的文本，不触发粘贴后自动发送",
+      "ok": true,
+      "ms": 5885
+    },
+    {
+      "title": "主动粘贴 · 资料齐备后完整倒计时 3 秒自动提交",
+      "ok": true,
+      "ms": 6441
+    },
+    {
+      "title": "主动粘贴 · 倒计时中按发送键仅提前执行同一任务",
+      "ok": true,
+      "ms": 7253
+    },
+    {
+      "title": "主动粘贴 · 手动取消 取消倒计时，零提交",
+      "ok": true,
+      "ms": 7059
+    },
+    {
+      "title": "主动粘贴 · 继续编辑 取消倒计时，零提交",
+      "ok": true,
+      "ms": 7021
+    },
+    {
+      "title": "主动粘贴 · 切回确认 取消倒计时，零提交",
+      "ok": true,
+      "ms": 6548
+    },
+    {
+      "title": "主动粘贴 · 更换对话 取消倒计时，零提交",
+      "ok": true,
+      "ms": 6549
+    },
+    {
+      "title": "主动粘贴 · 新增附件 取消倒计时，零提交",
+      "ok": true,
+      "ms": 7014
+    },
+    {
+      "title": "读取过程中改写草稿、删除链接不覆盖新内容",
+      "ok": true,
+      "ms": 3121
+    },
+    {
+      "title": "平台不接收正文 · 不上传文件、不发送、提供后备操作",
+      "ok": true,
+      "ms": 2689
+    },
+    {
+      "title": "附件失败 · 文件不会出现在正文中、不重发，明确重试仅保留草稿",
+      "ok": true,
+      "ms": 4916
+    },
+    {
+      "title": "发送按钮提前可用 · 仍等待实际上传完成",
+      "ok": true,
+      "ms": 7180
+    },
+    {
+      "title": "文件入口隐藏状态字段 · 组合文件名、移除控件和发送按钮恢复验证",
+      "ok": true,
+      "ms": 6332
+    },
+    {
+      "title": "多图中途失败 · 仅重试剩余文件，已上传的第一张不重复",
+      "ok": true,
+      "ms": 7927
+    },
+    {
+      "title": "仅有本地缩略图和移除按钮 · 拒绝前不能把预览当作完成",
+      "ok": true,
+      "ms": 5680
+    },
+    {
+      "title": "上传过程中取消 · 提示文件不会撤回，等待后仍零发送",
+      "ok": true,
+      "ms": 4775
+    },
+    {
+      "title": "未知发送回执 · 不自动重发，重复操作也不增加请求",
+      "ok": true,
+      "ms": 18961
+    },
+    {
+      "title": "切换原帖标签为用户接管 · 取消发送，不关闭该页",
+      "ok": true,
+      "ms": 4799
+    },
+    {
+      "title": "任务来源验证 · 其他标签页不可复用临时文件",
+      "ok": true,
+      "ms": 3092
+    },
+    {
+      "title": "chatgpt · 新来源模板复用，模拟目标也能合并两类来源",
+      "ok": true,
+      "ms": 1208
+    },
+    {
+      "title": "gemini · 新来源模板复用，模拟目标也能合并两类来源",
+      "ok": true,
+      "ms": 1241
+    },
+    {
+      "title": "notebook · 新来源模板复用，模拟目标也能合并两类来源",
+      "ok": true,
+      "ms": 2847
+    },
+    {
+      "title": "非激活页只有图片链接 · 主帖组件补取原图和说明，按图号去重",
+      "ok": true,
+      "ms": 3554
+    },
+    {
+      "title": "图片懒加载 · 无可用文件时绝不误判纯文字帖",
+      "ok": true,
+      "ms": 2608
+    },
+    {
+      "title": "主帖有空图片占位或序号缺口 · 保留草稿，不自动附加",
+      "ok": true,
+      "ms": 4646
+    },
+    {
+      "title": "正文里的图片链接不冒充主帖媒体",
+      "ok": true,
+      "ms": 3002
+    },
+    {
+      "title": "登录提示 · 保留原文，不请求公开摘要",
+      "ok": true,
+      "ms": 1075
+    },
+    {
+      "title": "主帖超时 · 仅此时尝试公开摘要，缺失警告阻止自动发送",
+      "ok": true,
+      "ms": 32741
+    },
+    {
+      "title": "图片背景样式 · 能识别且只附加一次",
+      "ok": true,
+      "ms": 4623
+    },
+    {
+      "title": "原站自动翻译 · 优先提取原文",
+      "ok": true,
+      "ms": 3502
+    },
+    {
+      "title": "取消确认 · 释放临时文件，未上传、未提交且仍可重新确认",
+      "ok": true,
+      "ms": 3393
+    },
+    {
+      "title": "多次点击加入草稿 · 不重复附加，也不提交",
+      "ok": true,
+      "ms": 5314
+    },
+    {
+      "title": "原有附件上传未完成 · 不写入也不触发自动发送",
+      "ok": true,
+      "ms": 248
+    },
+    {
+      "title": "原有附件状态不明 · 停止附加并保留草稿",
+      "ok": true,
+      "ms": 232
+    },
+    {
+      "title": "上传期间改写文字与附件 · 停止任务，不覆盖变更",
+      "ok": true,
+      "ms": 4510
+    },
+    {
+      "title": "仅草稿页面 · 核对文件成功后停在草稿",
+      "ok": true,
+      "ms": 5289
+    },
+    {
+      "title": "页面脚本不能以合成事件启动发送",
+      "ok": true,
+      "ms": 1589
+    },
+    {
+      "title": "后台休眠 · 完成的预览可恢复，仍需主动附加",
+      "ok": true,
+      "ms": 5401
+    },
+    {
+      "title": "后台中断 · 上传中强制停止 Worker，不重放上传也不提交",
+      "ok": true,
+      "ms": 6543
+    },
+    {
+      "title": "平台附件上限 · 已有十项时不再上传",
+      "ok": true,
+      "ms": 2051
+    },
+    {
+      "title": "关闭正文回退 · 有图片但找不到 file 输入框时暂停",
+      "ok": true,
+      "ms": 2059
+    },
+    {
+      "title": "规则停用 · 不再读取，原生发送不受影响",
+      "ok": true,
+      "ms": 1395
+    }
+  ],
+  "layout": [
+    {
+      "scheme": "light",
+      "state": "source",
+      "width": 320,
+      "height": 650,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "source",
+      "width": 360,
+      "height": 740,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "source",
+      "width": 390,
+      "height": 850,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "source",
+      "width": 540,
+      "height": 720,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "source",
+      "width": 620,
+      "height": 750,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "source",
+      "width": 768,
+      "height": 680,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "source",
+      "width": 1024,
+      "height": 768,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "source",
+      "width": 1280,
+      "height": 800,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "source",
+      "width": 1440,
+      "height": 900,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "source",
+      "width": 1170,
+      "height": 440,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "source-result",
+      "width": 320,
+      "height": 650,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "source-result",
+      "width": 360,
+      "height": 740,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "source-result",
+      "width": 390,
+      "height": 850,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "source-result",
+      "width": 540,
+      "height": 720,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "source-result",
+      "width": 620,
+      "height": 750,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "source-result",
+      "width": 768,
+      "height": 680,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "source-result",
+      "width": 1024,
+      "height": 768,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "source-result",
+      "width": 1280,
+      "height": 800,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "source-result",
+      "width": 1440,
+      "height": 900,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "source-result",
+      "width": 1170,
+      "height": 440,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "settings",
+      "width": 320,
+      "height": 650,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "settings",
+      "width": 360,
+      "height": 740,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "settings",
+      "width": 390,
+      "height": 850,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "settings",
+      "width": 540,
+      "height": 720,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "settings",
+      "width": 620,
+      "height": 750,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "settings",
+      "width": 768,
+      "height": 680,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "settings",
+      "width": 1024,
+      "height": 768,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "settings",
+      "width": 1280,
+      "height": 800,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "settings",
+      "width": 1440,
+      "height": 900,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "settings",
+      "width": 1170,
+      "height": 440,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "advanced",
+      "width": 320,
+      "height": 650,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "advanced",
+      "width": 360,
+      "height": 740,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "advanced",
+      "width": 390,
+      "height": 850,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "advanced",
+      "width": 540,
+      "height": 720,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "advanced",
+      "width": 620,
+      "height": 750,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "advanced",
+      "width": 768,
+      "height": 680,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "advanced",
+      "width": 1024,
+      "height": 768,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "advanced",
+      "width": 1280,
+      "height": 800,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "advanced",
+      "width": 1440,
+      "height": 900,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "advanced",
+      "width": 1170,
+      "height": 440,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "hint",
+      "width": 320,
+      "height": 650,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "hint",
+      "width": 360,
+      "height": 740,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "hint",
+      "width": 390,
+      "height": 850,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "hint",
+      "width": 540,
+      "height": 720,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "hint",
+      "width": 620,
+      "height": 750,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "hint",
+      "width": 768,
+      "height": 680,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "hint",
+      "width": 1024,
+      "height": 768,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "hint",
+      "width": 1280,
+      "height": 800,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "hint",
+      "width": 1440,
+      "height": 900,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "hint",
+      "width": 1170,
+      "height": 440,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "video",
+      "width": 320,
+      "height": 650,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "video",
+      "width": 360,
+      "height": 740,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "video",
+      "width": 390,
+      "height": 850,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "video",
+      "width": 540,
+      "height": 720,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "video",
+      "width": 620,
+      "height": 750,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "video",
+      "width": 768,
+      "height": 680,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "video",
+      "width": 1024,
+      "height": 768,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "video",
+      "width": 1280,
+      "height": 800,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "video",
+      "width": 1440,
+      "height": 900,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "video",
+      "width": 1170,
+      "height": 440,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "review",
+      "width": 320,
+      "height": 650,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "review",
+      "width": 360,
+      "height": 740,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "review",
+      "width": 390,
+      "height": 850,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "review",
+      "width": 540,
+      "height": 720,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "review",
+      "width": 620,
+      "height": 750,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "review",
+      "width": 768,
+      "height": 680,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "review",
+      "width": 1024,
+      "height": 768,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "review",
+      "width": 1280,
+      "height": 800,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "review",
+      "width": 1440,
+      "height": 900,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "review",
+      "width": 1170,
+      "height": 440,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "multi",
+      "width": 320,
+      "height": 650,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "multi",
+      "width": 360,
+      "height": 740,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "multi",
+      "width": 390,
+      "height": 850,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "multi",
+      "width": 540,
+      "height": 720,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "multi",
+      "width": 620,
+      "height": 750,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "multi",
+      "width": 768,
+      "height": 680,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "multi",
+      "width": 1024,
+      "height": 768,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "multi",
+      "width": 1280,
+      "height": 800,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "multi",
+      "width": 1440,
+      "height": 900,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "multi",
+      "width": 1170,
+      "height": 440,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "fallback",
+      "width": 320,
+      "height": 650,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "fallback",
+      "width": 360,
+      "height": 740,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "fallback",
+      "width": 390,
+      "height": 850,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "fallback",
+      "width": 540,
+      "height": 720,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "fallback",
+      "width": 620,
+      "height": 750,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "fallback",
+      "width": 768,
+      "height": 680,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "fallback",
+      "width": 1024,
+      "height": 768,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "fallback",
+      "width": 1280,
+      "height": 800,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "fallback",
+      "width": 1440,
+      "height": 900,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "fallback",
+      "width": 1170,
+      "height": 440,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "unsupported",
+      "width": 320,
+      "height": 650,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "unsupported",
+      "width": 360,
+      "height": 740,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "unsupported",
+      "width": 390,
+      "height": 850,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "unsupported",
+      "width": 540,
+      "height": 720,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "unsupported",
+      "width": 620,
+      "height": 750,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "unsupported",
+      "width": 768,
+      "height": 680,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "unsupported",
+      "width": 1024,
+      "height": 768,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "unsupported",
+      "width": 1280,
+      "height": 800,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "unsupported",
+      "width": 1440,
+      "height": 900,
+      "ok": true
+    },
+    {
+      "scheme": "light",
+      "state": "unsupported",
+      "width": 1170,
+      "height": 440,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "source",
+      "width": 320,
+      "height": 650,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "source",
+      "width": 360,
+      "height": 740,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "source",
+      "width": 390,
+      "height": 850,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "source",
+      "width": 540,
+      "height": 720,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "source",
+      "width": 620,
+      "height": 750,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "source",
+      "width": 768,
+      "height": 680,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "source",
+      "width": 1024,
+      "height": 768,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "source",
+      "width": 1280,
+      "height": 800,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "source",
+      "width": 1440,
+      "height": 900,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "source",
+      "width": 1170,
+      "height": 440,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "source-result",
+      "width": 320,
+      "height": 650,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "source-result",
+      "width": 360,
+      "height": 740,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "source-result",
+      "width": 390,
+      "height": 850,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "source-result",
+      "width": 540,
+      "height": 720,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "source-result",
+      "width": 620,
+      "height": 750,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "source-result",
+      "width": 768,
+      "height": 680,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "source-result",
+      "width": 1024,
+      "height": 768,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "source-result",
+      "width": 1280,
+      "height": 800,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "source-result",
+      "width": 1440,
+      "height": 900,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "source-result",
+      "width": 1170,
+      "height": 440,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "settings",
+      "width": 320,
+      "height": 650,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "settings",
+      "width": 360,
+      "height": 740,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "settings",
+      "width": 390,
+      "height": 850,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "settings",
+      "width": 540,
+      "height": 720,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "settings",
+      "width": 620,
+      "height": 750,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "settings",
+      "width": 768,
+      "height": 680,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "settings",
+      "width": 1024,
+      "height": 768,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "settings",
+      "width": 1280,
+      "height": 800,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "settings",
+      "width": 1440,
+      "height": 900,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "settings",
+      "width": 1170,
+      "height": 440,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "advanced",
+      "width": 320,
+      "height": 650,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "advanced",
+      "width": 360,
+      "height": 740,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "advanced",
+      "width": 390,
+      "height": 850,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "advanced",
+      "width": 540,
+      "height": 720,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "advanced",
+      "width": 620,
+      "height": 750,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "advanced",
+      "width": 768,
+      "height": 680,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "advanced",
+      "width": 1024,
+      "height": 768,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "advanced",
+      "width": 1280,
+      "height": 800,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "advanced",
+      "width": 1440,
+      "height": 900,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "advanced",
+      "width": 1170,
+      "height": 440,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "hint",
+      "width": 320,
+      "height": 650,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "hint",
+      "width": 360,
+      "height": 740,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "hint",
+      "width": 390,
+      "height": 850,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "hint",
+      "width": 540,
+      "height": 720,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "hint",
+      "width": 620,
+      "height": 750,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "hint",
+      "width": 768,
+      "height": 680,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "hint",
+      "width": 1024,
+      "height": 768,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "hint",
+      "width": 1280,
+      "height": 800,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "hint",
+      "width": 1440,
+      "height": 900,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "hint",
+      "width": 1170,
+      "height": 440,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "video",
+      "width": 320,
+      "height": 650,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "video",
+      "width": 360,
+      "height": 740,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "video",
+      "width": 390,
+      "height": 850,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "video",
+      "width": 540,
+      "height": 720,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "video",
+      "width": 620,
+      "height": 750,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "video",
+      "width": 768,
+      "height": 680,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "video",
+      "width": 1024,
+      "height": 768,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "video",
+      "width": 1280,
+      "height": 800,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "video",
+      "width": 1440,
+      "height": 900,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "video",
+      "width": 1170,
+      "height": 440,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "review",
+      "width": 320,
+      "height": 650,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "review",
+      "width": 360,
+      "height": 740,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "review",
+      "width": 390,
+      "height": 850,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "review",
+      "width": 540,
+      "height": 720,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "review",
+      "width": 620,
+      "height": 750,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "review",
+      "width": 768,
+      "height": 680,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "review",
+      "width": 1024,
+      "height": 768,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "review",
+      "width": 1280,
+      "height": 800,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "review",
+      "width": 1440,
+      "height": 900,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "review",
+      "width": 1170,
+      "height": 440,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "multi",
+      "width": 320,
+      "height": 650,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "multi",
+      "width": 360,
+      "height": 740,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "multi",
+      "width": 390,
+      "height": 850,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "multi",
+      "width": 540,
+      "height": 720,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "multi",
+      "width": 620,
+      "height": 750,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "multi",
+      "width": 768,
+      "height": 680,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "multi",
+      "width": 1024,
+      "height": 768,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "multi",
+      "width": 1280,
+      "height": 800,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "multi",
+      "width": 1440,
+      "height": 900,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "multi",
+      "width": 1170,
+      "height": 440,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "fallback",
+      "width": 320,
+      "height": 650,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "fallback",
+      "width": 360,
+      "height": 740,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "fallback",
+      "width": 390,
+      "height": 850,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "fallback",
+      "width": 540,
+      "height": 720,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "fallback",
+      "width": 620,
+      "height": 750,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "fallback",
+      "width": 768,
+      "height": 680,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "fallback",
+      "width": 1024,
+      "height": 768,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "fallback",
+      "width": 1280,
+      "height": 800,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "fallback",
+      "width": 1440,
+      "height": 900,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "fallback",
+      "width": 1170,
+      "height": 440,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "unsupported",
+      "width": 320,
+      "height": 650,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "unsupported",
+      "width": 360,
+      "height": 740,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "unsupported",
+      "width": 390,
+      "height": 850,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "unsupported",
+      "width": 540,
+      "height": 720,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "unsupported",
+      "width": 620,
+      "height": 750,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "unsupported",
+      "width": 768,
+      "height": 680,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "unsupported",
+      "width": 1024,
+      "height": 768,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "unsupported",
+      "width": 1280,
+      "height": 800,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "unsupported",
+      "width": 1440,
+      "height": 900,
+      "ok": true
+    },
+    {
+      "scheme": "dark",
+      "state": "unsupported",
+      "width": 1170,
+      "height": 440,
+      "ok": true
+    }
+  ]
+}

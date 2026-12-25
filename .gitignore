@@ -1,0 +1,14 @@
+node_modules/
+.work/
+.DS_Store
+**/.DS_Store
+test-results/
+**/_metadata/
+.env
+.env.*
+*.log
+*.pem
+*.key
+/LinkContext-Chrome.zip
+/LinkContext-Source.zip
+/SHA256SUMS.txt

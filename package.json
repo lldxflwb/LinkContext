@@ -1,0 +1,30 @@
+{
+  "name": "linkcontext",
+  "version": "1.1.0",
+  "description": "把链接资料带到 ChatGPT 和 Gemini 的 Chrome 扩展",
+  "type": "module",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lldxflwb/LinkContext.git"
+  },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "npm run build && npm run test:unit && npm run test:browser && npm run test:layout",
+    "test:unit": "node --test tests/*.test.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "test:layout": "node tests/layout.mjs",
+    "package": "npm run build && node tools/package.mjs",
+    "test:zip": "node tests/archive.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.64.1",
+    "prosemirror-schema-basic": "1.2.5",
+    "prosemirror-state": "1.4.4",
+    "prosemirror-view": "1.45.0",
+    "quill": "2.0.3",
+    "sharp": "^0.34.5"
+  }
+}
