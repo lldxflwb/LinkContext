@@ -25,7 +25,10 @@ export function readPage(site,route,comments=false) {
       if (n!==root && (n.style.display==='none' || n.style.visibility==='hidden' || !n.getClientRects().length && getComputedStyle(n).display==='none')) return
       if (n.tagName==='BR') {out.push('\n');return}
       if (n.tagName==='IMG') {
-        if (n.alt && /emoji|emoticon|smile/i.test(n.className)) out.push(n.alt)
+        // Douyin replaces Unicode emoji in captions with unlabelled CSS
+        // classes. Use their text equivalents without treating them as photos.
+        if (n.alt && (/emoji|emoticon|smile/i.test(n.className) ||
+            (site==='douyin' && n.alt.length<=32 && /\p{Extended_Pictographic}|\u20e3|\p{Regional_Indicator}/u.test(n.alt)))) out.push(n.alt)
         return
       }
       const block=/^(?:DIV|ARTICLE|SECTION|P|UL|OL|LI|H[1-6]|PRE|BLOCKQUOTE|TR)$/.test(n.tagName)
@@ -60,9 +63,10 @@ export function readPage(site,route,comments=false) {
     } catch { return '' }
   }
   let root=null, title='',text='',author='',publishedAt='',gallery='',video=false,strict=false
-  let clip,poster='',expected=0
+  let clip,poster='',expected=0,declared=0,player=null,album=false,conflictingSlide=false
   const warnings=[],quotes=[],media=[],seen=new Set()
   const isGit=site==='github'
+  const albumSite=site==='douyin'||site==='xhs'
   const githubImage=value=>{
     if (!isGit) return value
     if (!value || /^(?:data|blob):/i.test(value)) return ''
@@ -82,10 +86,15 @@ export function readPage(site,route,comments=false) {
   function image(value,alt='') {
     const url=absolute(githubImage(value||''))
     if (!url || /(?:\/avatar[s_\/]|\/emoji[s_\/]|\/favicon|\/icon[s_\/]|\/profile_images\/|\/badge[s\/]|\/logo\.)/i.test(url)) return
-    const key=site==='xhs'?url.split(/[?!]/)[0]:url.split('?')[0]+(new URL(url).searchParams.get('wx_fmt')||'')
+    const u=new URL(url)
+    // A slide can render the same photograph behind and in front of the
+    // player using different CDN hosts, size suffixes and signed queries.
+    const key=site==='douyin' && u.hostname.endsWith('.douyinpic.com')?u.pathname.split('~')[0]:
+      site==='xhs' && u.hostname.endsWith('.xhscdn.com')?u.pathname.split('!')[0]:url.split('?')[0]+(u.searchParams.get('wx_fmt')||'')
     if (seen.has(key)) return
     seen.add(key)
     media.push({kind:'image',url,alt:clean(alt).slice(0,1000)})
+    return true
   }
   switch (site) {
     case 'github': {
@@ -151,18 +160,33 @@ export function readPage(site,route,comments=false) {
       author=str('.author-wrapper .username,.author .username,.author-container .name',root)
       publishedAt=str('.bottom-container .date,.publish-date',root)
       gallery='.swiper-slide:not(.swiper-slide-duplicate) img,.slider-container img,.note-slider-img,[class*="carousel"] img'
+      album=!!one('.swiper-wrapper,.slider-container,.note-slider-img,[class*="carousel"]',root)
       break
     }
-    case 'douyin':
-      root=first('[data-e2e="video-detail"]|[data-e2e="note-detail"]|#douyin-right-container .video-detail|.video-detail|.note-detail|main article|main')
+    case 'douyin': {
+      root=first('main[data-e2e="note-detail"]|main[data-e2e="video-detail"]|[data-e2e="note-detail"]|[data-e2e="video-detail"]|#douyin-right-container .video-detail|.video-detail|.note-detail|main article|main')
       if (root?.dataset.awemeId && root.dataset.awemeId!==route.id) return {state:'mismatch'}
-      title=str('h1',root)
-      text=content(one('[data-e2e="video-desc"],[data-e2e="note-desc"],.video-info-detail,.note-desc',root))
-      author=str('[data-e2e="video-author-name"],[data-e2e="user-name"],.author-info .name',root)
-      publishedAt=str('[data-e2e="video-publish-time"],.publish-time',root)
-      gallery='[data-e2e="note-image"] img,img[data-e2e="note-image"],.swiper-slide:not(.swiper-slide-duplicate) img,.note-images img,[class*="noteSwiper"] img'
-      video=route.kind==='video'
+      player=one('#player-container,[data-e2e="player-container"],.basePlayerContainer',root)
+      const user=one('#user-info,[data-e2e="user-info"]',root)
+      // The desktop detail page places the complete rich caption just
+      // above the publication time. Its CSS classes change across releases.
+      const info=user?.parentElement||root
+      const stamp=many('span',info).findLast(n=>/^发布时间\s*[：:]/.test(n.textContent.trim()) &&
+        n.textContent.length<80 && !n.closest('aside,li,[data-e2e*="comment"],[data-e2e*="recommend"]'))
+      const time=stamp?.closest('div')
+      const caption=time?.previousElementSibling
+      const known=one('[data-e2e="video-desc"],[data-e2e="note-desc"],.video-info-detail,.note-desc',root)
+      const direct=caption && info.contains(caption) && !caption.contains(user) && !caption.contains(player) &&
+        !caption.matches('aside,nav,form') && !one('form,textarea,[contenteditable],video',caption)
+      text=content(direct?caption:known)
+      title=str(':scope > h1,[data-e2e="video-title"],[data-e2e="note-title"]',root)
+      author=str('a[href*="/user/"]',user)||str('[data-e2e="video-author-name"],[data-e2e="user-name"],.author-info .name',root)
+      publishedAt=(time?.innerText||str('[data-e2e="video-publish-time"],.publish-time',root)).replace(/^发布时间\s*[：:]\s*/,'').trim()
+      gallery='[data-e2e="note-image"] img,img[data-e2e="note-image"],.dySwiperSlide img,.swiper-slide:not(.swiper-slide-duplicate) img,.note-images img,[class*="noteSwiper"] img'
+      album=!!one('.dySwiperSlide,[data-e2e="note-image"],.note-images',player||root)
+      video=!album && route.kind==='video'
       break
+    }
     case 'bilibili':
       if (route.kind==='article') {
         root=first('#read-article-holder|.article-holder|.read-article-holder|article')
@@ -227,27 +251,32 @@ export function readPage(site,route,comments=false) {
   if (strict && !root && !text) return {state:'loading'}
   if (strict && root && !text) text=content(root)
   if (!isGit) {
-    title ||=meta('og:title')||scalar(structured.headline)||scalar(structured.name)
+    if (site!=='douyin' || !text) title ||=meta('og:title')||scalar(structured.headline)||scalar(structured.name)
     author ||=meta('author')||scalar(structured.author?.name)||scalar(structured.author)
     publishedAt ||=meta('article:published_time')||scalar(structured.datePublished)||scalar(structured.uploadDate)
     if (!text && !strict) {
       const caption=scalar(structured.articleBody)||scalar(structured.description)||meta('og:description')||meta('description')
       if (caption && caption!==title) text=caption
-      if (text && !root) warnings.push('只读取到页面公开摘要，正文或图集可能不完整')
+      if (text && (!root || (albumSite && !scalar(structured.articleBody)))) warnings.push('只读取到页面公开摘要，正文或图集可能不完整')
     }
   }
   if (gallery && root) {
-    const nodes=many(gallery,root).slice(0,100)
-    if (site==='xhs' || site==='douyin') {
-      const count=str('.fraction,.swiper-pagination-fraction,.note-slider-count,[data-e2e="note-image-count"],[class*="image-count"]',root).match(/\/\s*(\d{1,4})\b/)
+    const scope=player||root
+    const nodes=many(gallery,scope).slice(0,albumSite?400:100)
+    const occupied=new Set()
+    if (albumSite) {
+      const counter=one('.fraction,.swiper-pagination-fraction,.note-slider-count,[data-e2e="note-image-count"],[class*="image-count"]',root)
+      const fraction=player && many('span,div',player).find(n=>n.childElementCount<4 && /^\s*\d{1,4}\s*\/\s*\d{1,4}\s*$/.test(n.textContent))
+      const count=(counter||fraction)?.textContent.match(/\/\s*(\d{1,4})\b/)
       const slideIndex=n=>Number(n.closest('[data-swiper-slide-index]')?.dataset.swiperSlideIndex)
       const indexed=nodes.map(slideIndex)
       if (indexed.length && indexed.every(i=>Number.isInteger(i) && i>=0 && i<1000)) {
         nodes.sort((a,b)=>slideIndex(a)-slideIndex(b))
         expected=Math.max(...indexed)+1
       }
-      const slides=many('.swiper-slide:not(.swiper-slide-duplicate)',root).filter(n=>!n.closest('.recommend,.related,.comments'))
-      expected=Math.max(expected,Number(count?.[1]||0),slides.length)
+      const slides=many('.dySwiperSlide,.swiper-slide:not(.swiper-slide-duplicate)',scope).filter(n=>!n.closest('.recommend,.related,.comments,[data-e2e*="recommend"],[data-e2e*="comment"]'))
+      declared=Number(count?.[1]||0)
+      expected=Math.max(expected,declared,slides.length)
     }
     for (const img of nodes) {
       if (img.closest('.swiper-slide-duplicate,[class*="avatar" i],.recommend,.related,.weibo-rp,[class*="retweet"],[class*="Feed_retweet"],[data-e2e*="recommend"],[data-testid*="recommend"],a[href*="/users/"]') ||
@@ -255,13 +284,22 @@ export function readPage(site,route,comments=false) {
       if (img.naturalWidth && img.naturalWidth<=4 && !img.dataset.src && !img.dataset.original) continue
       const bg=img.style.backgroundImage?.match(/url\(["']?([^"')]+)["']?\)/)?.[1]
       const src=img.dataset.original||img.dataset.actualsrc||img.dataset.src||img.dataset.url||img.currentSrc||img.getAttribute('src')||bg
-      if (src && !/^(data:|blob:)/.test(src)) image(src,img.alt)
+      if (!src || /^(data:|blob:)/.test(src)) continue
+      const added=image(src,img.alt)
+      if (!albumSite || !added) continue
+      // Check positions after deduplication. A second photo on one slide
+      // must not make the file count look complete when another is empty.
+      const slide=img.closest('.dySwiperSlide,.swiper-slide,[data-swiper-slide-index]')
+      if (!slide) continue
+      const position=slide.dataset.swiperSlideIndex || slide
+      if (occupied.has(position)) conflictingSlide=true
+      occupied.add(position)
     }
   }
   if (['xhs','douyin','reddit','weibo'].includes(site)) {
-    clip=many('video',root).find(el=>!el.closest('aside,.recommend,.related,.comments,.weibo-rp,[class*="retweet"],[data-e2e*="recommend"]'))
+    clip=many('video',player||root).find(el=>!el.closest('aside,.recommend,.related,.comments,.weibo-rp,[class*="retweet"],[data-e2e*="recommend"]'))
     video ||=!!clip || /^video/i.test(meta('og:type')) || structured['@type']==='VideoObject'
-    if (site==='douyin' && media.length && !clip && !/^video/i.test(meta('og:type'))) video=false
+    if (site==='douyin' && (album || (media.length && !clip && !/^video/i.test(meta('og:type'))))) video=false
   }
   const og=many('meta[property="og:image"],meta[property="og:image:secure_url"]').map(e=>e.content)
   const images=Array.isArray(structured.image)?structured.image:[structured.image]
@@ -288,13 +326,19 @@ export function readPage(site,route,comments=false) {
     media.push({kind:'video',poster,duration})
   }
   if (expected>media.length) warnings.push('图集显示 '+expected+' 项，当前只读到 '+media.length+' 项，请核对后再附加')
+  if (albumSite && !video && (conflictingSlide || (declared && media.length>declared) || (expected && media.length>expected))) {
+    warnings.push('图片与相册页码无法一一对应，请核对后再附加')
+  }
+  if (site==='douyin' && !text && !title && media.length) warnings.push('没有读取到作品说明，请核对原文')
+  if ((site==='douyin' || album) && !video && !media.length && !expected && (title||text)) warnings.push('未读取到作品配图，请核对原文')
   if (text.length>60000) warnings.push('正文超过 60000 字符，已截断')
-  if (media.length>32) warnings.push('媒体超过 32 项，仅预览前 32 项')
+  const cap=albumSite?100:32
+  if (media.length>cap) warnings.push('媒体超过 '+cap+' 项，仅预览前 '+cap+' 项')
   if (!text && !media.length && !title) return {state:'loading'}
   if (!text && !media.length && route.kind!=='question') warnings.push('只读取到标题，请核对页面是否完整')
   if (!root && !text && !title) return {state:'loading'}
   if (!title && !text && !media.some(m=>m.url||m.poster)) return {state:'loading'}
   const identity=absolute(meta('og:url')||attr('link[rel="canonical"]','href'))
   return {state:'ready',identity,title:clean(title).slice(0,500),author:clean(author).slice(0,230),publishedAt:clean(publishedAt).slice(0,100),
-    text:clean(text).slice(0,60000),media:media.slice(0,32),warnings,quotes}
+    text:clean(text).slice(0,60000),media:media.slice(0,cap),expected,warnings,quotes}
 }

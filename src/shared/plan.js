@@ -200,6 +200,19 @@ export function plan(entries,caps,original='',existing=[],requested='markdown',f
   return {selected,aliases,files,issues:[...new Set(issues)],body,tail,full:original+body+tail,bytes,copyText,document,presentation,notice,omitted,requested,videoNotice,noticeOnly}
 }
 
+// A complete gallery from one source, exported locally in the same order
+// and with the same safe Markdown references as an attachment preview.
+export function albumPlan(item,job) {
+  const images=item.assets
+  if (images.length<2 || images.length>100 || item.warnings.length ||
+      (item.expectedImages && item.expectedImages!==images.length) ||
+      images.some(a=>a.kind!=='image' || a.problem || !a.variants.some(v=>v.format==='original'))) return null
+  const caps={types:[zipMime],attach:true,maxImage:limits.image,maxFiles:1,maxText:60000,
+    zip:{maxEntries:101,maxBytes:limits.total}}
+  const p=plan([{job,item,selection:{}}],caps,'',[],'zip',false)
+  return !p.issues.length && p.document?.members.length===images.length+1?p.document:null
+}
+
 export function samplePlan(caps,presentation,fallbackInline) {
   const variant = (format,mime,bytes)=>({fileRef:'sample',format,mime,bytes})
   const item={

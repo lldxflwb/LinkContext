@@ -9,7 +9,7 @@ const sites=[
   ['claude','Claude',['claude.ai'],'https://claude.ai/new']
 ]
 export const moreTargets=sites.map(([id,name,hosts,home])=>({
-  id,name,home,scope:hosts[0]+' · 当前提问框',priority:80,version:'2.0.0',optional:true,
+  id,name,home,scope:hosts[0]+' · 当前提问框',priority:80,version:'2.1.0',optional:true,
   origins:hosts.map(h=>'https://'+h+'/*'),match:page=>page.protocol==='https:' && !page.port && hosts.includes(page.hostname) &&
     !/^\/(?:(?:auth|login|logout|signup|register|settings|account|billing|feedback|privacy|help|support)(?:\/|$))/i.test(page.pathname)
 }))

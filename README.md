@@ -2,9 +2,9 @@
 
 把原文、代码和图片带进 AI 提问。可以直接粘贴分享文案，也可以从不同网页右键暂存几段文字和图片，再一起提问。
 
-**默认只提示，点击后才读取。** LinkContext 优先使用当前 Chrome 已有的登录状态，在本机整理资料。无需 API 密钥，扩展不把链接转交给在线解析服务。
+**默认本机解析，只提示，点击后才读取。** LinkContext 可以使用当前 Chrome 已有的登录状态。无需 API 密钥。公开 X 帖子还可单独选择 [TGX.one](https://tgx.one/) 解析。
 
-[下载图文版](https://github.com/lldxflwb/LinkContext/releases/download/v2.0.0/LinkContext-Store.zip) · [下载完整版](https://github.com/lldxflwb/LinkContext/releases/download/v2.0.0/LinkContext-Full.zip) · [全部版本](https://github.com/lldxflwb/LinkContext/releases) · [权限与隐私](docs/permissions.md) · [许可](LICENSE)
+[下载图文版](https://github.com/lldxflwb/LinkContext/releases/download/v2.1.0/LinkContext-Store.zip) · [下载完整版](https://github.com/lldxflwb/LinkContext/releases/download/v2.1.0/LinkContext-Full.zip) · [全部版本](https://github.com/lldxflwb/LinkContext/releases) · [权限与隐私](docs/permissions.md) · [许可](LICENSE)
 
 <img src="docs/screenshots/zip.png" width="680" alt="在提问上方选择三张图，把正文和图片合成一个 context.zip，也可以换成 Markdown 或直接追加正文">
 
@@ -12,8 +12,8 @@
 
 | 版本 | 适合的用途 | 仓库内可直接加载的目录 |
 | --- | --- | --- |
-| [图文版](https://github.com/lldxflwb/LinkContext/releases/download/v2.0.0/LinkContext-Store.zip) | 日常阅读、整理图文和代码。遇到视频只提示时长与可用的静态封面。 | [`extension-store/`](extension-store/) |
-| [完整版](https://github.com/lldxflwb/LinkContext/releases/download/v2.0.0/LinkContext-Full.zip) | 额外处理有权使用的 X 站点 MP4，支持本机保存和时间戳拼图。其他来源的处理与图文版相同。 | [`extension/`](extension/) |
+| [图文版](https://github.com/lldxflwb/LinkContext/releases/download/v2.1.0/LinkContext-Store.zip) | 日常阅读、整理图文和代码。遇到视频只提示时长与可用的静态封面。 | [`extension-store/`](extension-store/) |
+| [完整版](https://github.com/lldxflwb/LinkContext/releases/download/v2.1.0/LinkContext-Full.zip) | 额外处理有权使用的 X 站点 MP4，支持本机保存和时间戳拼图。其他来源的处理与图文版相同。 | [`extension/`](extension/) |
 
 1. 使用 Chrome 120 或更高版本。下载上表中的一个 ZIP，解压到准备长期保留的目录。GitHub 的 Source code 是开发用的完整仓库。
 2. 打开 `chrome://extensions/`，开启开发者模式，选择「加载未打包的扩展程序」，找到包含 `manifest.json` 的目录。升级时保留原路径并重新加载。一个浏览器配置中只启用一个版本，停用功能重叠的脚本。
@@ -26,18 +26,37 @@
 
 | 来源 | 当前识别范围 |
 | --- | --- |
-| X / Twitter | 指定主帖、引用、图片说明、原图与视频提示。兼容旧域名和图片、视频子路径。 |
+| X / Twitter | 本机读取指定主帖、引用、图片说明、原图与视频提示。可选 TGX.one 读取公开主帖。兼容旧域名和图片、视频子路径。 |
 | GitHub | 仓库 README、Issue、Pull Request 正文，以及 `blob` 文本文件和 `#L2-L8` 指定行。页面不完整时才尝试官方公开接口。 |
 | 微信公众号 | `mp.weixin.qq.com` 单篇文章、作者、日期、正文及配图。 |
 | 知乎 | 问题及补充、指定回答、专栏文章。 |
-| 小红书 | 分享文案、`xhslink.com` 短链、笔记正文和已展示的图集。 |
-| 抖音 | `v.douyin.com` 短链、图文作品、视频简介和封面。 |
+| 小红书 | 分享文案、`xhslink.com` 短链、笔记和带编号的搜索结果页。保留标题、正文、话题和有序图集。 |
+| 抖音 | `v.douyin.com` 短链、作品页、带 `modal_id` 的搜索分享链接。保留图文、表情和话题，视频仅取简介与静态封面。 |
 | 哔哩哔哩 | BV、av、分 P、`b23.tv` 短链和专栏。视频页保留简介、封面与可确认的时长。 |
 | YouTube | 视频页、`youtu.be`、Shorts、直播回放的标题、作者、简介与可用封面。 |
 | Reddit | 主帖、图集、`redd.it`。评论默认关闭，可选择附上页面当前排序中前 3 条可见评论及作者。 |
 | 微博 | 桌面或移动端单帖、配图和可见的转发原文。 |
 
 小红书、抖音等支持直接粘贴带文字的分享内容。核对短链和原文指向同一条资料后合并。引用使用规范链接，**你自己输入的提问和原链接保持原样**，请在发送前检查原链接中的分享参数。遇到访问限制、缺图、正文截断或页面结构变化，请检查预览，再选择重试、仅用文字、跳过或手动暂存。
+
+## 选择解析方式
+
+打开「获取 → X / Twitter → X 解析方式」。新装和从旧版升级都默认选中「本机解析」。这个设置与「仅提示」「先读后确认」「自动附加」分别生效。
+
+| 选择 | 哪些服务收到链接 |
+| --- | --- |
+| 本机解析 | 使用当前 Chrome 打开原帖。直接向原站的图片服务器取图也属于本机解析。遇到登录限制会停止，不会自动改用第三方。 |
+| 外部服务 | 阅读说明，点「同意并启用 TGX.one」并授权。每次读取时向 TGX.one 的公开表单提交去掉查询和分享参数的 X 帖子网址。扩展不会转交问题、附件和 X 登录信息。仅用于公开帖子。 |
+
+外部模式下，「先读后确认」会在你确认附加前就访问 TGX.one。图片和封面仍从 X 的媒体服务器获取，完整版还可请求 TGX 的视频文件。无法核对原帖或媒体时暂停，切回本机解析会撤销 TGX 域名授权。小红书、抖音和其他来源始终在本机解析。详见[接收方和权限](docs/permissions.md)。
+
+<img src="docs/screenshots/resolver.png" width="680" alt="在 X 来源卡片中选择解析方式，确认前可查看会交给 TGX.one 的数据">
+
+## 核对和下载多图帖子
+
+在「获取」展开小红书或抖音，粘贴分享链接并点「读取并预览」。结果显示成功取得的图片数、合计大小、每张图的像素尺寸和文件大小。扩展按轮播顺序整理文件，排除重复背景、头像和推荐卡片。原站给出的图片可能经过压缩。
+
+确认图集完整后，可以点「下载图文 ZIP」。文件包含 `context.md` 和按顺序命名的图片，正文中的相对引用与压缩包成员一一对应。一次可在本机保存最多 100 张图和一份文档，合计不超过 128 MiB。这项操作不会上传到聊天页。聊天页的[附件限制](#附加时机与文件形式)仍单独生效，超限时需要减少选择。
 
 ## 普通网页也可以用
 
@@ -77,7 +96,7 @@
 
 [ChatGPT 处理 ZIP](https://help.openai.com/en/articles/8555545-uploading-files-audio-and-videos-to-chatgpt) 取决于当前对话的数据分析工具和包内格式。扩展在本机限制为 40 项、128 MiB。[Gemini 的 ZIP 限制](https://support.google.com/gemini/answer/14903178?hl=en)为最多 10 项（含文档）、100 MB，不含音视频。具体平台可能有更低的额度。
 
-**预览不会上传。仅加入草稿也可能立即上传附件。** 取消无法撤回平台已经收到的内容。如果结果不明，请先核对对话，扩展不会自动重发。
+**预览不会向 AI 平台上传。仅加入草稿也可能立即上传附件。** 取消无法撤回平台已经收到的内容。如果结果不明，请先核对对话，扩展不会自动重发。
 
 [默认提示](docs/screenshots/hint.png) · [多图预览](docs/screenshots/pictures.png) · [核对提问](docs/screenshots/review.png) · [附加设置](docs/screenshots/settings.png) · [深色界面](docs/screenshots/settings-dark.png)
 
@@ -93,7 +112,7 @@
 
 ## 校验和构建
 
-下载后可执行 `shasum -a 256 LinkContext-Store.zip` 或 `shasum -a 256 LinkContext-Full.zip`，与本次发布的 [SHA-256 校验文件](https://github.com/lldxflwb/LinkContext/releases/download/v2.0.0/SHA256SUMS.txt) 对照。
+下载后可执行 `shasum -a 256 LinkContext-Store.zip` 或 `shasum -a 256 LinkContext-Full.zip`，与本次发布的 [SHA-256 校验文件](https://github.com/lldxflwb/LinkContext/releases/download/v2.1.0/SHA256SUMS.txt) 对照。
 
 运行扩展无需安装开发依赖。构建使用 Node.js 22 或更高版本。测试与打包还使用 FFmpeg、OpenSSL、Playwright Chromium、zip 和 unzip。
 

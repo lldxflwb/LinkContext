@@ -29,13 +29,29 @@ test('只给两个默认对话站点静态权限，其余的来源、图片域�
       for (const origin of t.origins) assert.ok(m.optional_host_permissions.includes(origin),origin)
     }
     for(const h of imageHosts) assert.ok(m.content_security_policy.extension_pages.includes('https://'+h))
-    assert.doesNotMatch(JSON.stringify(m),/tgx\.one|easydown|52gj\.com/)
+    assert.doesNotMatch(JSON.stringify(m),/easydown|52gj\.com/)
+    assert.deepEqual(m.optional_host_permissions.filter(p=>p.includes('tgx.one')),
+      dir==='extension'?['https://tgx.one/*','https://media.tgx.one/*']:['https://tgx.one/*'])
+    assert.ok(!m.host_permissions.some(p=>p.includes('tgx.one')))
   }
   for (const t of targets) {
     const host=new URL(t.origins[0]).host
     assert.equal(t.match(new URL('https://'+host+'/')),true)
     for (const url of ['http://'+host,'https://'+host+'.example.net/','https://'+host+':8443']) assert.equal(t.match(new URL(url)),false)
   }
+})
+test('抖音搜索浮层提取作品编号并丢弃关键词，笔记搜索结果保留必要的本机分享参数',()=>{
+  const home='https://www.douyin.com/search/'
+  for (const kw of ['苏州园林%20图文',encodeURIComponent('公开图文'),'landscape']) {
+    const link=home+kw+'?from=demo&modal_id=7370000000000002'
+    const result=scanLinks('试试这个 '+link+'，还有 '+u.xhs)
+    assert.deepEqual(result.map(r=>r.url),[u.dyVideo,u.xhs])
+    assert.equal(result[0].openUrl,undefined)
+  }
+  for (const tail of ['关键词','xx?modal_id=12','xx?modal_id=123456&modal_id=78901','xx?modal_id=123456oops']) {
+    assert.equal(matchLink(home+tail),null)
+  }
+  assert.equal(matchLink(u.xhs.replace('explore','search_result')+'?xsec_token=example')?.openUrl,u.xhs+'?xsec_token=example')
 })
 test('迁移偏好时保留全局三种方式，只允许 ChatGPT 和 Gemini 单独使用 ZIP',()=>{
   const raw={global:'confirm',trigger:'paste',presentation:'inline',enabled:{x:false},redditComments:'yes',

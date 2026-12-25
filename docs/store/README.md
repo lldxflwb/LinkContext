@@ -8,6 +8,7 @@
 2. 对全部来源逐一核对网页访问、正文、图片、封面、代码、标志与截图的使用权。也要核对目标平台对于附件和自动操作的要求。[商店的禁止产品政策](https://developer.chrome.com/docs/webstore/program-policies/malicious-and-prohibited/)涉及未经授权的受保护媒体访问、下载和播放。移除视频流只减少了其中一部分风险。
 3. 核对[披露要求](https://developer.chrome.com/docs/webstore/program-policies/disclosure-requirements)、[隐私政策要求](https://developer.chrome.com/docs/webstore/program-policies/privacy)和[最小权限规则](https://developer.chrome.com/docs/webstore/program-policies/permissions)。发布时须保证商店描述、数据处理选项、隐私说明和实际行为一致，清楚告知并取得相应同意。[本地处理也需要披露](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq)。
 4. 用同一提交重新构建并检查 ZIP。只提交图文版，不同时提交两个相似条目。检查商店页面与发布材料只展示图文版的真实功能。可参阅[商店条目要求](https://developer.chrome.com/docs/webstore/program-policies/listing-requirements)和[重复条目说明](https://developer.chrome.com/docs/webstore/program-policies/spam-faq/)。
+5. 本版增加可选的外部网址处理。提交时应在隐私表单、商店说明和产品内同步披露接收方、网址范围和触发时机。核对 [TGX.one 服务条款](https://tgx.one/terms-of-service)、[服务方隐私政策](https://tgx.one/privacy-policy)与 [Chrome 的披露与同意要求](https://developer.chrome.com/docs/webstore/program-policies/disclosure-requirements)。视频功能限制和可选授权均不保证审核通过。
 
 ## 商店说明草稿
 
@@ -21,7 +22,9 @@
 
 扩展在本机识别提问框里的链接、核对附件和发送状态。授权后通过当前浏览器访问所选来源。支持 X、GitHub、微信公众号、知乎、小红书、抖音、哔哩哔哩、YouTube、Reddit 和微博的指定链接。遇到视频时会标明视频未附加，可选用页面提供的静态封面和时长。图文版不下载、解码或附加视频。
 
-仅用于你有权处理和分享的资料。预览不会上传，加入草稿可能立即把文件交给当前 AI 平台。默认平台为 ChatGPT、Gemini，其他平台需单独授权。取消无法撤回已经交付的资料。偏好保存在本机，暂存和临时文件最长有效 15 分钟。扩展不保存对话历史，没有额外云端服务。
+默认在本机解析。仅在「获取」中明确选择并授权 TGX.one 后，才会按所选时机将去除分享参数的 X 帖子网址交给它。仅限公开帖，不转交问题、附件或 X 登录信息。其他来源仍在本机解析。切回本机会撤销服务权限。
+
+仅用于你有权处理和分享的资料。预览不会向 AI 平台上传，加入草稿可能立即把文件交给当前 AI 平台。可将完整图集与正文打包下载到本机。默认平台为 ChatGPT、Gemini，其他平台需单独授权。取消无法撤回已经交付的资料。偏好保存在本机，暂存和临时文件最长有效 15 分钟。扩展不保存对话历史。
 
 **隐私说明**
 
@@ -37,9 +40,10 @@
 | alarms | 过期文件和异常中断的临时标签页清理。 |
 | chatgpt.com、gemini.google.com | 在指定网页的当前提问框识别链接、展示预览、附加资料并核对发送状态。 |
 | 可选来源 | 各站原文、分享短链、配图与静态封面，X 公开摘要和 GitHub 官方公开接口。逐项说明见[权限清单](../permissions.md)。 |
+| 可选 `tgx.one` | 用户明确同意后，使用 TGX.one 的公开表单读取公开 X 帖子正文及图片地址。只从原站取得图片。 |
 | 可选平台 | Kimi、DeepSeek、豆包、Grok、Google AI Studio、Claude。用户分别授予所选平台权限后才注册相应的附加脚本。 |
 
-图文版没有 `video.twimg.com` 权限、离屏文档、视频流提取器、视频解码器、取帧逻辑、远程脚本或切换到完整版的运行时开关。扩展页面的 CSP 将媒体来源设为 `'none'`。部分站点将多个文件类型放在同一个域名下，图文版的媒体请求只接受图片。来源网页本身可能预加载媒体。
+图文版没有 `video.twimg.com` 或 `media.tgx.one` 权限、离屏文档、视频流提取器、视频解码器、取帧逻辑、远程脚本或切换到完整版的运行时开关。扩展页面的 CSP 将媒体来源设为 `'none'`。部分站点将多个文件类型放在同一个域名下，图文版的媒体请求只接受图片。来源网页本身可能预加载媒体。
 
 ```sh
 npm ci

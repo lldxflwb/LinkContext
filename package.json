@@ -1,6 +1,6 @@
 {
   "name": "linkcontext",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "把文章、帖子、代码和暂存的网页资料附加到 AI 提问",
   "type": "module",
   "private": true,

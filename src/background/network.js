@@ -86,8 +86,14 @@ export async function fetchPublic(id,signal) {
   const data=await fetchLimited(url.href,['application/json'],512*1024,signal,11000)
   return JSON.parse(await data.text())
 }
-export async function fetchMedia(value,kind,signal,budget=limits.total) {
-  const url=validateMedia(value,kind)
+// Only the full build may use the external player's explicit file links.
+// Do not treat a service URL as a general-purpose proxy or follow redirects.
+export function tgxVideo(value) {
+  if (import.meta.store || typeof value!=='string' || value.length>4096) return null
+  return /^https:\/\/media\.tgx\.one\/\?code=[a-zA-Z0-9_.~%+/=-]{12,4000}$/.test(value)?value:null
+}
+export async function fetchMedia(value,kind,signal,budget=limits.total,resolver='local') {
+  const url=!import.meta.store && resolver==='tgx' && kind==='video'?tgxVideo(value):validateMedia(value,kind)
   if (!url) throw Error('已阻止来源范围外的媒体地址')
   const blob=!import.meta.store && kind==='video'?
     await fetchLimited(url,['video/mp4'],Math.min(limits.video,budget),signal,55000):

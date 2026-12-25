@@ -4,12 +4,12 @@ import {failure,check} from '../shared/util.js'
 
 const jobs=new Map()
 async function handle(msg) {
-  const {op,job,ref,owner,tab}=msg
+  const {op,job,ref,owner,tab,source,xResolver}=msg
   if (op==='cancel') { jobs.get(job)?.abort(); return }
   const ctrl=new AbortController()
   jobs.set(job,ctrl)
   const signal=AbortSignal.any([ctrl.signal,AbortSignal.timeout(40000)])
-  const ctx={job,owner,tab}
+  const ctx={job,owner,tab,source,xResolver}
   try {
     const blob=await load(ref,ctx)
     if (op==='thumbnail') return await thumbnail(blob)

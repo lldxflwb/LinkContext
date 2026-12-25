@@ -1,6 +1,6 @@
 // Full edition only. The store build does not link this module.
 import {localMedia} from '../background/offscreen.js'
-import {validateMedia} from '../background/network.js'
+import {validateMedia,tgxVideo} from '../background/network.js'
 import {check,failure} from '../shared/util.js'
 
 export async function previewMedia(variant,result,ctx) {
@@ -10,7 +10,7 @@ export async function previewMedia(variant,result,ctx) {
 
 export async function readVideo(raw,result,ctx,budget,get) {
   const {signal}=ctx
-  const mp4s=(raw.urls||[]).filter(u=>validateMedia(u,'video'))
+  const mp4s=(raw.urls||[]).filter(u=>ctx.xResolver==='tgx'?tgxVideo(u):validateMedia(u,'video'))
   try {
     const mp4=await get(mp4s,'video','mp4')
     ctx.progress('正在本机制作时间戳拼图')

@@ -12,6 +12,14 @@ export const examples={
   douyin:'https://www.douyin.com/note/7370000000000001',
   dyShort:'https://v.douyin.com/a_1B9/',
   dyVideo:'https://www.douyin.com/video/7370000000000002',
+  dyAlbum:'https://www.douyin.com/note/7370000000000005',
+  dyPartial:'https://www.douyin.com/note/7370000000000006',
+  dyMixed:'https://www.douyin.com/note/7370000000000007',
+  dySameCount:'https://www.douyin.com/note/7370000000000008',
+  dySurplus:'https://www.douyin.com/note/7370000000000009',
+  redAlbum:'https://www.xiaohongshu.com/explore/abcd1234abcd1234abcd0017',
+  redEmpty:'https://www.xiaohongshu.com/explore/abcd1234abcd1234abcd0018',
+  redSummary:'https://www.xiaohongshu.com/explore/abcd1234abcd1234abcd0019',
   bilibili:'https://www.bilibili.com/video/BV1AB411x7TH',
   bShort:'https://b23.tv/abcde/',
   youtube:'https://www.youtube.com/watch?v=1234ABcDefg',
@@ -96,8 +104,53 @@ function behavior(type,sentAttrs,studio) {
     if (e.key==='Enter' && !e.shiftKey && (!studio||e.ctrlKey||e.metaKey)) {e.preventDefault();submit()}
   })
 }
+// Synthetic public layouts. No account, caption, author or CDN signature
+// from the manual checks is included in the fixture.
+function dyAlbum(count,actual,bad=false) {
+  const photos=Array.from({length:actual},(_,i)=>{
+    const label=bad && i===2?'bad':'album-'+(i+1)
+    const copy=(host,ext)=>'<img data-src="https://'+host+'.douyinpic.com/'+label+'~tplv-dy-aweme-images:q75.'+ext+'?test=preview">'
+    return '<div class="dySwiperSlide"><div>'+copy('p3','webp')+copy('p9','jpeg')+'</div></div>'
+  }).join('')
+  const caption='开头段落<br>第二段'+('正文与标点。'.repeat(130))+'<img class="random" alt="📷"><span>尾段</span><a href="/topic/1">#摄影</a><a href="/topic/2">#旅行</a>'
+  return html('<main data-e2e="note-detail"><div data-e2e="player-container"><div class="basePlayerContainer">'+photos+
+    '<div><span>1</span>/<span>'+count+'</span></div></div></div><div><div id="user-info"><a href="/user/demo">摄影者</a></div>'+
+    '<div><div><div><div>'+caption+'</div><div><button>展开</button></div></div><div><span>发布时间：</span> 2026-09-01 12:01:05</div></div></div></div>'+
+    '<aside><h1>无关推荐</h1><span>发布时间：2024-01-01</span><div class="dySwiperSlide"><img data-src="https://p3.douyinpic.com/other.jpg"></div></aside></main>')
+}
+function tgxFixture() {
+  return html('<main><section><form><input type="text" data-slot="input" placeholder="Paste 𝕏 link here..."><button type="submit">查找</button></form><div id="result"></div></section></main>'+
+    '<script>const form=document.querySelector("form"), field=document.querySelector("input");'+
+    'form.addEventListener("submit",e=>{e.preventDefault();const url=field.value;const id=url.split("/").at(-1);'+
+    'fetch("/observed?address="+encodeURIComponent(url));'+
+    'if(url.includes("/missing/")){result.innerHTML="<div role=alert>读取失败</div>";return}'+
+    'if(url.includes("/delay/"))return;'+
+    'const handle=url.includes("/wrong/")?"different":"demo";'+
+    'const video=id.endsWith("04");'+
+    'const photo=n=>"<div><img alt=配图"+n+" src=https://pbs.twimg.com/media/demo"+n+".jpg><a download=demo_"+id+"_"+n+".jpg href=https://media.tgx.one/?code=fixture-picture>下载</a></div>";'+
+    'const clip="<div><p>00:04</p><img src=https://pbs.twimg.com/ext_tw_video_thumb/a/preview.jpg><a download=demo_"+id+".mp4 href=https://media.tgx.one/?code=fixture-video-720>1280×720</a><a download=demo_"+id+".mp4 href=https://media.tgx.one/?code=fixture-video-360>640×360</a></div>";'+
+    'result.innerHTML="<div>"+(video?clip:photo(1)+photo(2))+"</div><div><div><img src=https://pbs.twimg.com/profile_banners/abc></div><div><div><div><h4>演示</h4><h5>@"+handle+"</h5></div></div></div><div class=flex-auto>这是作者简介</div><div>关注人数</div><div class=flex-auto>外部作品正文<br>结尾段落</div></div>"})</script>')
+}
 export function fixtureRoute(u,req) {
   const host=u.hostname,path=u.pathname
+  if (host==='tgx.one') return path==='/'?tgxFixture():{type:'text/plain',body:'fixture'}
+  if (u.href===examples.dyAlbum) return dyAlbum(60,60)
+  if (u.href===examples.dyPartial) return dyAlbum(9,6)
+  if (u.href===examples.dyMixed) return dyAlbum(5,5,true)
+  if (u.href===examples.dySameCount) return html('<main data-e2e="note-detail"><p data-e2e="note-desc">游记</p>'+
+    '<div id="player-container"><div>1/2</div><div class="dySwiperSlide"><img data-src="https://p3.douyinpic.com/photo.jpg">'+
+    '<img data-src="https://p3.douyinpic.com/background.jpeg"></div><div class="dySwiperSlide"></div></div></main>')
+  if (u.href===examples.dySurplus) return dyAlbum(2,3)
+  if (u.href===examples.redEmpty) return html('<div id="noteContainer"><div id="detail-desc">配图在下方</div>'+
+    '<div class="slider-container"><img class="note-slider-img"></div></div>')
+  if (u.href===examples.redSummary) return html('<meta property="og:description" content="仅有摘要">'+
+    '<div id="noteContainer"><div id="detail-title">笔记</div><div class="slider-container"><img data-src="https://sns-webpic-qc.xhscdn.com/a.jpg"></div></div>')
+  if (u.href===examples.redAlbum) {
+    const ids=Array.from({length:17},(_,i)=>(i+13)%17)
+    const slide=i=>'<div class="swiper-slide" data-swiper-slide-index="'+i+'"><img alt="景色 '+(i+1)+'" data-src="https://sns-webpic-qc.xhscdn.com/view'+i+'!webp"></div>'
+    return html('<div id="noteContainer"><div id="detail-title">多图笔记</div><div id="detail-desc">起点<br>'+('手记内容'.repeat(160))+'终点 #风景#旅行</div>'+
+      '<div class="fraction">1/17</div>'+ids.map(slide).join('')+'<div class="swiper-slide swiper-slide-duplicate"><img data-src="https://sns-webpic-qc.xhscdn.com/other"></div></div>')
+  }
   const target=Object.entries(targets).find(([,args])=>args[0]===host)
   if (target) return targetPage(target[0],u.searchParams)
   if (host==='example.org' && path==='/manual') {

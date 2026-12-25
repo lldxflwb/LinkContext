@@ -4,6 +4,7 @@ import {validateMedia} from './network.js'
 import {readArticle,playerSources,renderedPhoto} from '../sources/x-dom.js'
 import {siteFor} from '../sources/sites.js'
 import {readPage} from '../sources/page.js'
+import {tgxPage,parseTgxResult,tgxHome} from '../sources/tgx.js'
 
 const temp=new Map()
 const tag=id=>'source-'+id
@@ -12,6 +13,7 @@ function samePost(url,id) {
 }
 function destination(url,state) {
   if (!state.source) return samePost(url,state.id)
+  if (state.source==='tgx') return url===tgxHome
   const next=url?.startsWith('https://') && siteFor(state.source)?.normalize(url)
   if (!next) return false
   if (state.resolved) return next.id===state.resolved
@@ -56,6 +58,54 @@ export async function closeStaleTabs() {
   for (const [key,entry] of Object.entries(records)) {
     if (key.startsWith('source-') && entry.expires<=Date.now()) await closeIfOwned(Number(key.slice(7)),entry.id)
   }
+}
+
+// A fresh, owned tab is essential. Never populate an existing search, and
+// never follow a service redirect or click a download or clipboard control.
+export async function readTgxTab(ref,ctx) {
+  const {signal,windowId,progress}=ctx
+  if (ctx.xResolver!=='tgx' || normalizeX(ref.url)?.url!==ref.url || normalizeX(ref.url)?.id!==ref.id) throw Error('外部解析请求不匹配')
+  check(signal)
+  const tab=await chrome.tabs.create({windowId,url:tgxHome,active:false})
+  const record={id:ref.id,source:'tgx',expires:Date.now()+45000}
+  const state={...record,taken:tab.active}
+  temp.set(tab.id,state)
+  try {
+    await chrome.storage.session.set({[tag(tab.id)]:record})
+    await chrome.alarms.create('source-cleanup-'+tab.id,{when:record.expires+1000})
+    const start=Date.now()
+    let stage='fill',doc='',last='',since=0
+    progress('正在打开外部服务 TGX.one')
+    while (Date.now()-start<25000) {
+      await delay(350,signal)
+      const current=await chrome.tabs.get(tab.id).catch(()=>null)
+      if (!current || state.taken || current.active || current.pinned || current.highlighted) {
+        taken(tab.id)
+        throw stop('TGX.one 页面已关闭、跳转或由你接管')
+      }
+      if (!current.url || current.pendingUrl || current.url==='about:blank' || current.status!=='complete') continue
+      if (!destination(current.url,state)) throw Error('外部服务地址不匹配')
+      const target=doc?{tabId:tab.id,documentIds:[doc]}:{tabId:tab.id,frameIds:[0]}
+      check(signal)
+      const [reply]=await chrome.scripting.executeScript({target,func:tgxPage,args:[ref.url,stage]})
+        .catch(()=>[])
+      check(signal)
+      if (state.taken) throw stop('TGX.one 页面已由你接管')
+      const data=reply?.result
+      if (!data || !reply.documentId || (doc && reply.documentId!==doc)) throw Error('无法核对 TGX.one 返回页面，已停止解析')
+      doc=reply.documentId
+      if (data.state==='restricted') throw Error('TGX.one 暂时无法访问或需要验证，可在获取设置中切回本机解析')
+      if (data.state==='mismatch') throw Error('TGX.one 返回的内容与请求不一致，已停止解析')
+      if (data.state==='error') throw Error('TGX.one 未找到可用内容，请检查公开链接或切回本机解析')
+      if (data.state==='entered') {stage='submit';progress('正在通过 TGX.one 查询 X 帖子');continue}
+      if (data.state==='submitted') {stage='result';continue}
+      if (data.state!=='ready') {last='';continue}
+      const snapshot=JSON.stringify(data)
+      if (last!==snapshot) {last=snapshot;since=Date.now();continue}
+      if (Date.now()-since>=1050) return parseTgxResult(ref,data)
+    }
+    throw Error('TGX.one 未在限定时间内返回可核对的结果，可重试或切回本机解析')
+  } finally {await closeIfOwned(tab.id,ref.id)}
 }
 
 // A short URL may resolve to one recognized post on the same platform.

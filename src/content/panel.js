@@ -179,6 +179,7 @@ export class Panel {
       const hint=a.passive?count+'，是否读取并附加？':count
       const preview=resolvePresentation(caps,a.presentation,a.mode.fallbackInline)
       const form=preview.presentation==='zip'?'ZIP 压缩包':preview.presentation==='markdown'?'Markdown 附件':'直接追加正文'
+      const route=a.prefs.xResolver==='tgx' && sourceNames.has('x')?'X 网址交给 TGX.one · ':''
       const disclosure=preview.fallback?
         preview.notice+(caps.attach?'媒体仍可能立即上传。':''):
         form+(import.meta.store?' · 视频仅附封面':'')+' · '+(a.passive || draftOnly ? '可能上传文件，不发消息。':'核对附件后自动发送。')
@@ -189,7 +190,7 @@ export class Panel {
       mark.title='LinkContext'
       const summary=row('compactSummary',
         row('hintTitle',label(hint,'compactHint'),label(mode,'badge tier-'+tier)),
-        label(disclosure,'microText'))
+        label(route+disclosure,'microText'))
       const bar=row('compactBar firstPrompt',
         row('compactLead',mark,summary),
         row('compactActions',hasClips && pickClips(),btn('忽略',()=>a.skipAll(),'ghost compactBtn'),actionBtn,controls[0]))
@@ -353,13 +354,15 @@ export class Panel {
     )
     const box=row('item'+(e.skip?' skipped':''),head)
     if (e.skip) {box.append(label(e.savedId?'本次跳过。':'本次仅保留原链接。','muted skipHint'));return box}
+    const remote=e.source==='x' && a.prefs.xResolver==='tgx'
+    if (remote) box.append(label('外部解析 · TGX.one','muted'))
     if (p.aliases.has(e)) {
       box.append(label('与前面的链接指向同一篇原文，已合并。','muted skipHint'))
       return box
     }
     const retry=()=>{a.error='';a.read(e)}
     if (e.status==='permission') {
-      box.append(row('permCallout',label('允许后，扩展会通过当前浏览器访问 '+source.name+'。','muted grow'),btn('授权并读取',()=>a.authorize(e),'primary compactBtn')))
+      box.append(row('permCallout',label(remote?'允许后会将 X 帖子网址交给 TGX.one。':'允许后，扩展会通过当前浏览器访问 '+source.name+'。','muted grow'),btn('授权并读取',()=>a.authorize(e),'primary compactBtn')))
     } else if (e.status==='error' || e.status==='paused') {
       box.append(warning(e.error),row('tools',btn('重试',retry,'link')))
     } else if (e.status==='new' && !e.timer && !e.savedId) {

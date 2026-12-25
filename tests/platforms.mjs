@@ -4,14 +4,22 @@ import {readFile,writeFile,mkdtemp,rm} from 'node:fs/promises'
 import {harness} from './harness.mjs'
 import {examples as url,fixtureRoute,targets} from './fixtures/sites.mjs'
 import {link} from './fixtures/x.mjs'
+import sharp from 'sharp'
 
 const store=process.argv[2]==='store'
 const edition=store?'store':'full'
 const report=[]
 const filter=process.env.LC_TEST_FILTER
 const requests=[]
+const photos=await Promise.all(Array.from({length:60},(_,i)=>
+  sharp({create:{width:160+i,height:100,channels:3,background:{r:i*4,g:76,b:142}}}).jpeg().toBuffer()))
 const route=(u,r)=>{
   requests.push({url:u.href,kind:r.headers['sec-fetch-dest']})
+  if (u.hostname.endsWith('.douyinpic.com')) {
+    const n=u.pathname.match(/^\/album-(\d+)~/)
+    if (n) return {type:'image/jpeg',body:photos[Number(n[1])-1]}
+    if (u.pathname.startsWith('/bad~')) return {type:'text/plain',body:'missing',status:403}
+  }
   return fixtureRoute(u,r)
 }
 const h=await harness({store,manual:true,templatePanel:true,route})
@@ -140,10 +148,12 @@ try {
     ['xhsShort',/小红书正文/,2],['douyin',/抖音作品正文/,1],['dyShort',/抖音作品正文/,1],
     ['dyVideo',/未附加视频内容/,1],['bShort',/时长 1:20/,1],['youtube',/时长 2:03/,1],
     ['inline',/2 段视频，未附加视频内容/,1],['rotated',/照片编号 0[\s\S]*照片编号 1[\s\S]*照片编号 2/,3],
+    ['redAlbum',/起点[\s\S]{630,}终点 #风景#旅行[\s\S]*景色 1[\s\S]*景色 17/,17],
     ['reddit',/社区正文/,0],['weibo',/转发原文[\s\S]*原文说明/,1]
   ]) {
     await run('来源 · '+key+' 仅预览目标内容，核对图数和引用边界',async()=>{
-      await start('chatgpt')
+      if (key==='redAlbum') await start('chatgpt','confirm','zip','zip')
+      else await start('chatgpt')
       const original=ask('chatgpt',key)
       await p.draft(original)
       await show(p.panel,'重新读取')
@@ -211,7 +221,197 @@ try {
     assert.doesNotMatch(text,/xsec_token|onlyForXHS|track=skip/)
     assert.ok(requests.some(x=>x.url===url.xhs+'?xsec_token=onlyForXHS&xsec_source=pc_share'))
   })
-  for (const [key,warning] of [['gap','图集显示 3 项'],['blocked','页面受限'],['expired','图片读取失败'],['external','接管'],
+  await run('抖音大图集 · 120 个背景和前景节点只下载 60 个文件，解压后逐字节核对顺序',async()=>{
+    await h.settings({xResolver:'tgx'})
+    const start=requests.length
+    const o=await settingsPage('#get')
+    await button(o,'抖音 授权与设置').click()
+    const card=o.locator('[data-rule=douyin]')
+    await card.getByLabel('测试抖音链接').fill(url.dyAlbum)
+    await button(card,'读取并预览').click()
+    await show(card,'图片已读取 60 / 60',24000)
+    const result=await card.locator('.result').innerText()
+    assert.match(result,/摄影者[\s\S]*开头段落[\s\S]{770,}📷尾段#摄影#旅行/)
+    assert.doesNotMatch(result,/无关推荐|展开|仅封面|重复媒体|TGX/)
+    assert.equal(await card.locator('.file').count(),60)
+    const network=requests.slice(start)
+    assert.equal(network.filter(r=>r.url.includes('douyinpic.com/')).length,60)
+    assert.ok(!network.some(r=>r.url.includes('tgx.one')))
+    const file=o.waitForEvent('download')
+    await button(card,'下载图文 ZIP').click()
+    const path=temp+'/album.zip'
+    await (await file).saveAs(path)
+    const list=execFileSync('unzip',['-Z1',path],{encoding:'utf8'}).trim().split('\n')
+    const doc=execFileSync('unzip',['-p',path,'context.md'],{encoding:'utf8'})
+    assert.equal(list.length,61)
+    assert.equal(list[0],'context.md')
+    assert.match(doc,/📷尾段#摄影#旅行/)
+    assert.doesNotMatch(doc,/douyinpic|test=preview|无关推荐/)
+    let last=0
+    for (const [i,image] of photos.entries()) {
+      const name='post-01-image-'+String(i+1).padStart(2,'0')+'.jpg'
+      assert.equal(list[i+1],name)
+      assert.deepEqual(execFileSync('unzip',['-p',path,name]),image)
+      const pos=doc.indexOf(']('+name+')')
+      assert.ok(pos>last)
+      last=pos
+    }
+  })
+  await run('TGX 解析 · 外部开关先披露网址和接收方，取消和默认提示不触发访问',async()=>{
+    const mark=requests.length
+    await h.settings({})
+    const o=await settingsPage('#get')
+    const local=button(o,'本机解析')
+    assert.equal(await local.getAttribute('aria-pressed'),'true')
+    await button(o,'外部服务').click()
+    await show(o,'发送给 TGX.one 的内容')
+    assert.equal(await local.getAttribute('aria-pressed'),'true')
+    await button(o,'取消').click()
+    assert.equal(await o.locator('#tgx-details').isVisible(),false)
+    await button(o,'外部服务').click()
+    await button(o,'同意并启用 TGX.one').click()
+    await o.locator('.resolver [aria-pressed=true]').filter({hasText:'外部服务'}).waitFor()
+    const pref=await h.worker.evaluate(async()=>(await chrome.storage.local.get('settings')).settings)
+    assert.equal(pref.xResolver,'tgx')
+    await o.close()
+    await start('chatgpt','ask','','markdown',{xResolver:'tgx'})
+    await p.draft(link('photo'))
+    await show(p.panel,'X 网址交给 TGX.one')
+    await p.page.waitForTimeout(760)
+    await noChange(link('photo'))
+    assert.ok(!requests.slice(mark).some(r=>r.url.includes('tgx.one')))
+  })
+  await run('图集并发 · 60 和 17 张图按来源隔离，重读和取消互不影响',async()=>{
+    await h.settings({})
+    const o=await settingsPage('#get')
+    const dy=o.locator('[data-rule=douyin]'),xhs=o.locator('[data-rule=xhs]')
+    for (const name of ['抖音','小红书']) await button(o,name+' 授权与设置').click()
+    await dy.getByRole('textbox').fill(url.dyAlbum)
+    await xhs.getByRole('textbox').fill(url.redAlbum)
+    await button(dy,'读取并预览').click()
+    await show(dy,'正在用当前浏览器读取抖音')
+    await button(xhs,'读取并预览').click()
+    await Promise.all([show(dy,'图片已读取 60 / 60'),show(xhs,'图片已读取 17 / 17')])
+    assert.equal(await xhs.locator('.file').count(),17)
+    assert.equal(await dy.locator('.file').count(),60)
+    await button(xhs,'读取并预览').click()
+    await button(xhs,'取消读取').click()
+    await show(xhs,'已取消读取')
+    assert.equal(await dy.locator('.file').count(),60)
+    assert.equal(await xhs.locator('.file').count(),0)
+  })
+  await run('TGX 解析 · 只提交规范化公开 X 网址，不发送查询参数、问题、作者简介或 CDN 地址',async()=>{
+    const mark=requests.length
+    await start('chatgpt','confirm','','markdown',{xResolver:'tgx'})
+    const text='机密测试内容 '+link('photo').replace('x.com','twitter.com')+'/photo/2?tracking=private'
+    await p.draft(text)
+    await show(p.panel,'重新读取')
+    const md=await (await preview(p)).locator('.mdPreview').textContent()
+    assert.match(md,/外部作品正文[\s\S]*结尾段落/)
+    assert.doesNotMatch(md,/作者简介|关注人数|private|profile_banners|media\.tgx|机密测试内容/)
+    assert.equal((md.match(/!\[/g)||[]).length,2)
+    const opened=requests.slice(mark).map(r=>new URL(r.url))
+    assert.deepEqual(opened.filter(u=>u.hostname==='tgx.one'&&u.pathname==='/observed').map(u=>u.searchParams.get('address')),[link('photo')])
+    assert.ok(!opened.some(u=>['x.com','publish.x.com','media.tgx.one'].includes(u.hostname)))
+    await noChange(text)
+  })
+  await run('TGX 解析 · 视频按版本处理，图文版只附静态封面和提示',async()=>{
+    await start('gemini','auto','','markdown',{xResolver:'tgx'})
+    const mark=requests.length
+    await p.draft(link('video'))
+    await p.send.click()
+    const state=await sent()
+    assert.deepEqual(state.sent[0].files,[store?'post-01-cover-01.jpg':'post-01-video-01.mp4','context.md'])
+    const hits=requests.slice(mark).filter(r=>r.url.includes('media.tgx.one'))
+    assert.equal(hits.length,store?0:1)
+    if (store) {
+      assert.match(state.uploads.at(-1).content,/未附加视频内容/)
+      assert.match(state.uploads.at(-1).content,/0:04/)
+    }
+    else assert.match(hits[0].url,/fixture-video-720/)
+  })
+  for (const [user,notice] of [['wrong','无法核对 TGX.one'],['missing','TGX.one 未找到']]) {
+    await run('TGX 解析 · '+user+' 外部异常不能回退到个人账号或自动提交',async()=>{
+      await start('chatgpt','auto','','markdown',{xResolver:'tgx'})
+      const mark=requests.length
+      const prompt=link('photo').replace('/demo/','/'+user+'/')
+      await p.draft(prompt)
+      await p.send.click()
+      await show(p.panel,notice)
+      await noChange(prompt)
+      assert.ok(!requests.slice(mark).some(r=>['x.com','publish.x.com'].includes(new URL(r.url).hostname)))
+    })
+  }
+  await run('TGX 解析 · 切换时不重放原有提问，旧结果失效，重新读取才走本机',async()=>{
+    await start('chatgpt','confirm','','markdown',{xResolver:'tgx'})
+    await p.draft(link('photo'))
+    await show(p.panel,'外部作品正文')
+    const mark=requests.length
+    await h.settings({global:'confirm',xResolver:'local'})
+    await show(p.panel,'X 解析方式已更改')
+    await noChange(link('photo'))
+    assert.equal((await p.panel.innerText()).includes('外部作品正文'),false)
+    assert.equal(requests.slice(mark).filter(r=>r.url===link('photo')).length,0)
+    await button(p.panel,'重试').click()
+    await show(p.panel,'目标正文 photo')
+    assert.equal(requests.slice(mark).filter(r=>r.url===link('photo')).length,1)
+    assert.ok(!requests.slice(mark).some(r=>r.url.includes('tgx.one')))
+  })
+  await run('TGX 解析 · 原站需要登录时仍然只访问本机，绝不自动改用第三方',async()=>{
+    await start('chatgpt','auto')
+    const mark=requests.length
+    await p.draft(link('login'))
+    await p.send.click()
+    await show(p.panel,'需要登录 X')
+    await noChange(link('login'))
+    assert.ok(!requests.slice(mark).some(r=>r.url.includes('tgx.one')||r.url.includes('publish.x.com')))
+  })
+  await run('TGX 解析 · 切换方式时清理本次外部文件和衍生图，保留其他来源',async()=>{
+    await start('chatgpt','confirm','','markdown',{xResolver:'tgx'})
+    const text=link('video')+' '+url.wechat
+    await p.draft(text)
+    await show(p.panel,'重新读取')
+    await show(p.panel,'外部作品正文')
+    await show(p.panel,'今日正文')
+    const files=()=>h.worker.evaluate(async()=>{
+      const db=await new Promise(resolve=>{const q=indexedDB.open('linkcontext-tmp');q.onsuccess=()=>resolve(q.result)})
+      const rows=await new Promise(resolve=>{const q=db.transaction('files').objectStore('files').getAll();q.onsuccess=()=>resolve(q.result)})
+      db.close()
+      const active=(await chrome.tabs.query({active:true,lastFocusedWindow:true}))[0]
+      return rows.filter(r=>r.tab===active.id).map(r=>[r.job,r.source||r.blob?.type,r.xResolver])
+    })
+    const before=await files()
+    const x=before.find(r=>r[1]==='x')?.[0]
+    const wechat=before.find(r=>r[1]==='wechat')?.[0]
+    assert.ok(x && wechat)
+    const members=before.filter(r=>r[0]===x)
+    assert.equal(members.length,store?2:3)
+    assert.ok(members.every(r=>r[2]==='tgx'))
+    await h.settings({global:'confirm',xResolver:'local'})
+    await show(p.panel,'X 解析方式已更改')
+    const after=await files()
+    assert.ok(!after.some(r=>r[0]===x))
+    assert.equal(after.filter(r=>r[0]===wechat).length,2)
+    await show(p.panel,'今日正文')
+    await noChange(text)
+  })
+  await run('TGX 解析 · 正在等待外部结果时切回本机，停止旧请求并关闭专属临时标签',async()=>{
+    await start('chatgpt','confirm','','markdown',{xResolver:'tgx'})
+    const prompt=link('photo').replace('/demo/','/delay/')
+    const mark=requests.length
+    await p.draft(prompt)
+    await show(p.panel,'正在通过 TGX.one 查询')
+    for (let i=0;i<30&&!requests.slice(mark).some(r=>r.url.startsWith('https://tgx.one/observed'));i++) await p.page.waitForTimeout(100)
+    assert.equal(requests.slice(mark).filter(r=>r.url.startsWith('https://tgx.one/observed')).length,1)
+    await h.settings({global:'confirm',xResolver:'local'})
+    await show(p.panel,'X 解析方式已更改')
+    await p.page.waitForTimeout(950)
+    assert.ok(!h.context.pages().some(page=>page.url()==='https://tgx.one/'))
+    assert.ok(!requests.slice(mark).some(r=>['x.com','publish.x.com'].includes(new URL(r.url).hostname)))
+    await noChange(prompt)
+  })
+  for (const [key,warning] of [['gap','图集显示 3 项'],['dyPartial','图集显示 9 项'],['dyMixed','图片读取失败'],['blocked','页面受限'],['expired','图片读取失败'],['external','接管'],
+    ['dySameCount','图片与相册页码无法一一对应'],['dySurplus','图片与相册页码无法一一对应'],['redEmpty','未读取到作品配图'],['redSummary','只读取到页面公开摘要'],
     ['mismatch','编号与链接不一致'],['idConflict','编号与链接不一致'],['preview','公开预览图']]) {
     await run('保护 · '+key+' 访问异常、跳站或缺图均不自动提交',async()=>{
       await start('gemini','auto')

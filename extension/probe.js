@@ -35,22 +35,25 @@ var report = (() => {
     let [, handle, id] = hit;
     return { id, url: "https://x.com/" + handle + "/status/" + id };
   }
-  var imageOrigins = ["https://publish.x.com/*", "https://x.com/*", "https://pbs.twimg.com/*"], xRule = {
+  var imageOrigins = ["https://publish.x.com/*", "https://x.com/*", "https://pbs.twimg.com/*"], tgxOrigin = "https://tgx.one/*", tgxOrigins = [tgxOrigin, "https://media.tgx.one/*"], localOrigins = [...imageOrigins, "https://video.twimg.com/*"];
+  var xRule = {
     id: "x",
     name: "X / Twitter",
-    version: "2.0.0",
+    version: "2.1.0",
     priority: 100,
     scope: "x.com、twitter.com · /用户名/status/数字 和 /i/web/status/数字",
-    origins: [...imageOrigins, "https://video.twimg.com/*"],
+    origins: [...localOrigins, ...tgxOrigins],
     sampleUrl: "https://x.com/jack/status/20",
     inputLabel: "测试帖子链接",
     placeholder: "粘贴 X 或 Twitter 帖子链接",
     description: "优先通过当前浏览器已登录的 X 账号读取原帖",
     purposes: {
+      "tgx.one": "仅在选择外部服务后，用公开的 X 帖子网址查询图文",
       "x.com": "优先使用当前登录态，在非激活标签页核对主帖",
       "publish.x.com": "原帖加载超时后仅尝试公开摘要，需人工核对",
       "pbs.twimg.com": "获取原图和页面提供的静态封面",
-      "video.twimg.com": "下载可访问的 MP4，在本机制作取帧拼图"
+      "video.twimg.com": "下载可访问的 MP4，在本机制作取帧拼图",
+      "media.tgx.one": "只在外部模式下读取返回的完整视频"
     },
     match: (url) => !!normalizeX(url),
     normalize: normalizeX
@@ -60,7 +63,7 @@ var report = (() => {
   var chatgptMeta = {
     id: "chatgpt",
     name: "ChatGPT",
-    version: "2.0.0",
+    version: "2.1.0",
     priority: 100,
     scope: "chatgpt.com · 当前对话输入框",
     origins: ["https://chatgpt.com/*"],
@@ -71,7 +74,7 @@ var report = (() => {
   var geminiMeta = {
     id: "gemini",
     name: "Gemini",
-    version: "2.0.0",
+    version: "2.1.0",
     priority: 100,
     scope: "gemini.google.com · 当前对话输入框",
     origins: ["https://gemini.google.com/*"],
@@ -154,7 +157,7 @@ var report = (() => {
       scope: "分享文案、笔记与有序图集 · 支持 xhslink.com",
       parse(u, p) {
         if (u.host.endsWith("xhslink.com")) return short(u, p, /^\/(?:[a-zA-Z0-9_-]{1,16}\/)?[\w-]{3,100}$/);
-        let m = p.match(/^\/(?:explore|discovery\/item|user\/profile\/[a-z0-9]{16,40})\/([a-z0-9]{16,40})$/i);
+        let m = p.match(/^\/(?:explore|search_result|discovery\/item|user\/profile\/[a-z0-9]{16,40})\/([a-z0-9]{16,40})$/i);
         if (!m) return;
         let url = base("www.xiaohongshu.com", "/explore/" + m[1]), open = new URL(url);
         for (let key of ["xsec_token", "xsec_source"]) {
@@ -172,7 +175,7 @@ var report = (() => {
       scope: "作品、图文和短链 · 支持 v.douyin.com",
       parse(u, p) {
         if (u.host === "v.douyin.com") return short(u, p, /^\/[\w-]{3,80}$/);
-        let m = p.match(/^\/(?:share\/)?(note|video)\/(\d{5,32})$/), modal = /^(?:|\/discover|\/recommend|\/jingxuan|\/user\/[\w-]+)$/.test(p) ? u.searchParams.get("modal_id") : null, id = m?.[2] || modal;
+        let m = p.match(/^\/(?:share\/)?(note|video)\/(\d{5,32})$/), modal = /^(?:|\/discover|\/recommend|\/jingxuan|\/user\/[\w-]+|\/search\/[^/]{1,2048})$/.test(p) && u.searchParams.getAll("modal_id").length === 1 ? u.searchParams.get("modal_id") : null, id = m?.[2] || modal;
         if (!/^\d{5,32}$/.test(id || "")) return;
         let kind = m?.[1] || "video";
         return match(id, base("www.douyin.com", "/" + kind + "/" + id), { kind });
@@ -248,7 +251,7 @@ var report = (() => {
       id,
       name,
       scope,
-      version: "2.0.0",
+      version: "2.1.0",
       priority: 80,
       hosts,
       images,
@@ -282,7 +285,7 @@ var report = (() => {
     home,
     scope: hosts[0] + " · 当前提问框",
     priority: 80,
-    version: "2.0.0",
+    version: "2.1.0",
     optional: !0,
     origins: hosts.map((h) => "https://" + h + "/*"),
     match: (page) => page.protocol === "https:" && !page.port && hosts.includes(page.hostname) && !/^\/(?:(?:auth|login|logout|signup|register|settings|account|billing|feedback|privacy|help|support)(?:\/|$))/i.test(page.pathname)
@@ -304,6 +307,7 @@ var report = (() => {
       global: mode(raw?.global),
       trigger: timing(raw?.trigger),
       presentation: raw?.presentation === "inline" ? "inline" : "markdown",
+      xResolver: raw?.xResolver === "tgx" ? "tgx" : "local",
       redditComments: raw?.redditComments === !0,
       fallbackInline: raw?.fallbackInline !== !1,
       enabled: Object.fromEntries([...sources, ...targets].map((r) => [r.id, active(raw, r.id)])),
@@ -604,7 +608,7 @@ var report = (() => {
   // src/shared/references.js
   function clean(value) {
     return String(value ?? "").replace(/\r\n?|[\u2028\u2029\u0085]/g, `
-`).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "").replaceAll("【", "〔").replaceAll("】", "〕").replace(/([?&])(?:xsec_token|xsec_source|access_token|auth_token|x-amz-signature|x-goog-signature|x-amz-credential|x-goog-credential)=[^\s&#<>"]*/gi, "$1[参数已省略]").replace(/https?:\/\/(?:video|pbs)\.twimg\.com\/\S+/gi, "[媒体链接已省略]");
+`).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "").replaceAll("【", "〔").replaceAll("】", "〕").replace(/([?&])(?:xsec_token|xsec_source|access_token|auth_token|x-signature|x-amz-signature|x-goog-signature|x-amz-credential|x-goog-credential)=[^\s&#<>"]*/gi, "$1[参数已省略]").replace(/https?:\/\/(?:video|pbs)\.twimg\.com\/\S+/gi, "[媒体链接已省略]");
   }
   var line = (val) => clean(val).replace(/\s+/g, " ").trim(), quote = (val) => clean(val).split(`
 `).map((s) => "│ " + s).join(`

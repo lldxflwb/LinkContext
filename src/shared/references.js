@@ -3,7 +3,7 @@ export function clean(value) {
   return String(value ?? '').replace(/\r\n?|[\u2028\u2029\u0085]/g,'\n')
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,'')
     .replaceAll('【','〔').replaceAll('】','〕')
-    .replace(/([?&])(?:xsec_token|xsec_source|access_token|auth_token|x-amz-signature|x-goog-signature|x-amz-credential|x-goog-credential)=[^\s&#<>"]*/gi,'$1[参数已省略]')
+    .replace(/([?&])(?:xsec_token|xsec_source|access_token|auth_token|x-signature|x-amz-signature|x-goog-signature|x-amz-credential|x-goog-credential)=[^\s&#<>"]*/gi,'$1[参数已省略]')
     .replace(/https?:\/\/(?:video|pbs)\.twimg\.com\/\S+/gi,'[媒体链接已省略]')
 }
 export const line = val => clean(val).replace(/\s+/g,' ').trim()

@@ -1,4 +1,4 @@
-import {localZip} from './zip.js'
+import {localZip,albumZip} from './zip.js'
 import {limits,check,rpc} from './util.js'
 
 export async function readFile(spec,signal,progress) {
@@ -31,10 +31,18 @@ export async function readFile(spec,signal,progress) {
 
 export async function download(spec,signal) {
   const file=await readFile(spec,signal)
+  saveFile(file,signal)
+}
+export async function downloadAlbum(spec,signal,progress) {
+  const file=await albumZip(spec,readFile,signal,progress)
+  saveFile(file,signal)
+}
+function saveFile(file,signal) {
+  check(signal)
   const url=URL.createObjectURL(file)
   const a=document.createElement('a')
   a.href=url
-  a.download=spec.name
+  a.download=file.name
   a.click()
   setTimeout(()=>URL.revokeObjectURL(url),30000)
 }

@@ -26,7 +26,7 @@ for (const zip of [source,...editions.map(e=>e.zip)]) {
   assert.ok(raw(zip,'LICENSE').equals(license))
   if (zip===source) {
     for (const f of ['package-lock.json','src/content/controller.js','docs/testing.md','templates/source.js','templates/target.js','tools/editions.mjs','tests/store.mjs',
-      'src/background/shelf.js','src/sources/sites.js','src/sources/page.js','src/targets/probe.js','src/shared/zip.js','tests/platforms.mjs','tests/platforms.test.mjs']) assert.ok(entries.includes(f))
+      'src/background/shelf.js','src/sources/sites.js','src/sources/page.js','src/sources/tgx.js','src/targets/probe.js','src/shared/zip.js','tests/platforms.mjs','tests/platforms.test.mjs','tests/resolver.test.mjs']) assert.ok(entries.includes(f))
     continue
   }
   const {dir,id}=editions.find(e=>e.zip===zip)
@@ -44,6 +44,8 @@ for (const zip of [source,...editions.map(e=>e.zip)]) {
   assert.equal(manifest.name,store?'LinkContext · 图文版':'LinkContext · 完整版')
   assert.equal(manifest.permissions.includes('offscreen'),!store)
   assert.equal(manifest.optional_host_permissions.includes('https://video.twimg.com/*'),!store)
+  assert.ok(manifest.optional_host_permissions.includes('https://tgx.one/*'))
+  assert.equal(manifest.optional_host_permissions.includes('https://media.tgx.one/*'),!store)
   if (!store) assert.match(raw(zip,'worker.js').toString(),/video\/mp4/)
   // Load the unmodified archive into its own Chrome profile. All external
   // names in this test browser resolve to the local fixture server.
@@ -65,6 +67,7 @@ for (const zip of [source,...editions.map(e=>e.zip)]) {
     await page.goto(h.optionsURL+'#get')
     await page.getByText('10 个来源 · 单独授权').waitFor()
     assert.deepEqual(await page.locator('.authPill').allTextContents(),Array(10).fill('待授权'))
+    assert.equal(await page.getByRole('button',{name:'本机解析',exact:true}).getAttribute('aria-pressed'),'true')
     for (const site of ['chatgpt','gemini']) {
       const p=await h.newPage(site)
       const question='验证归档 '+link('video')
@@ -110,6 +113,20 @@ for (const zip of [source,...editions.map(e=>e.zip)]) {
       } else if (site==='gemini') assert.equal(s.uploads[0].size,h.video.length)
     }
     assert.equal(h.videoRequests.length,store?0:2)
+    await h.settings({global:'auto',xResolver:'tgx'})
+    const external=await h.newPage('chatgpt')
+    const text='检验外部图集 '+link('photo')+'?tracking=test'
+    const before=h.visits.length
+    await external.draft(text)
+    await external.send.click()
+    await external.page.waitForFunction(()=>fixture.sent.length===1,null,{timeout:20000})
+    const out=await external.read()
+    assert.deepEqual(out.sent[0].files,['post-01-image-01.jpg','post-01-image-02.jpg','context.md'])
+    assert.match(out.uploads.at(-1).content,/外部作品正文/)
+    assert.doesNotMatch(out.uploads.at(-1).content,/tracking|作者简介/)
+    assert.equal(h.visits.length,before)
+    await external.page.close()
+    await h.settings({global:'auto'})
     const registered=await h.worker.evaluate(async()=>(await chrome.scripting.getRegisteredContentScripts()).map(t=>t.id))
     assert.deepEqual(registered.sort(),Object.keys(targets).map(t=>'lc-'+t).sort())
     const extra=await h.context.newPage()

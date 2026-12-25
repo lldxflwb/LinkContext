@@ -1,10 +1,11 @@
-import {getSettings,active,sources,targets,effective} from '../shared/registry.js'
+import {getSettings,active,sources,targets,effective,preferences} from '../shared/registry.js'
 import {uuid,isId,limits,stop,check,failure} from '../shared/util.js'
 import {xSource} from '../sources/x.js'
+import {sourceOrigins,tgxOrigins} from '../sources/x-rule.js'
 import {siteSources} from '../sources/extract.js'
 import {refreshTargets} from './targets.js'
 import {installShelf,listShelf,removeShelf,hasShelf,copyShelf,keepLocalImage} from './shelf.js'
-import {load,cleanup,purgeExpired,purgeAll,count,receipt,isLive} from './vault.js'
+import {load,cleanup,cleanupResolver,purgeExpired,purgeAll,count,receipt,isLive} from './vault.js'
 import {closeStaleTabs,trackSourceTabs} from './source-tab.js'
 
 const extractors=new Map([xSource,...siteSources].map(adapter=>[adapter.id,adapter]))
@@ -60,7 +61,10 @@ function sourceFor(id) {
   if (!src) throw Error('未注册的获取规则')
   return src
 }
-const allowed=src=>chrome.permissions.contains({origins:src.origins})
+const allowed=(src,prefs)=>chrome.permissions.contains({origins:sourceOrigins(src,prefs)})
+function checkResolver(m,prefs) {
+  if (m.source==='x' && (m.xResolver??'local')!==prefs.xResolver) throw Error('X 解析方式已切换，请重新读取')
+}
 const jobKey=(c,job)=>c.tab+'-'+c.owner+'-'+job
 function tell(c,msg) {
   const obj={channel:'linkcontext-event',...msg}
@@ -86,12 +90,14 @@ async function read(m,c) {
   jobs.set(key,ctx)
   try {
     const prefs=await getSettings()
+    checkResolver(m,prefs)
+    ctx.xResolver=prefs.xResolver
     await verifyTarget(c)
     ctx.openUrl=extra?.openUrl
     ctx.redditComments=prefs.redditComments
     checkTarget(c,prefs)
     if (!local && !active(prefs,src.id)) throw Error('获取规则已停用')
-    if (!local && !await allowed(src)) return {permission:true}
+    if (!local && !await allowed(src,prefs)) return {permission:true}
     check(signal)
     if (!await chrome.alarms.get('linkcontext-expire')) await chrome.alarms.create('linkcontext-expire',{periodInMinutes:1})
     if (local) ctx.savedId=m.savedId
@@ -136,7 +142,7 @@ async function preflight(m,c) {
     if (!isId(j.id) || !await isLive(j,c,prefs)) throw Error('资料已过期或不属于此页面，请重新读取')
     if (j.source==='shelf') {
       if (!await hasShelf(j.savedId)) throw Error('暂存资料已移除或过期')
-    } else if (!active(prefs,j.source) || !await allowed(sourceFor(j.source))) throw Error('获取规则已停用或授权已撤销')
+    } else if (!active(prefs,j.source) || !await allowed(sourceFor(j.source),prefs)) throw Error('获取规则已停用或授权已撤销')
   }
   if (m.commit) {
     if (m.boot!==boot || committed.has(m.action)) throw Error('发送操作已失效或重复，请核对对话')
@@ -193,7 +199,10 @@ async function handle(m,c) {
     case 'probe': return probe(m,c)
     case 'authorize': {
       const src=sourceFor(m.source)
-      try { return await chrome.permissions.request({origins:src.origins}) }
+      const prefs=await getSettings()
+      checkResolver(m,prefs)
+      if (!active(prefs,src.id)) throw Error('获取规则已停用')
+      try { return await chrome.permissions.request({origins:sourceOrigins(src,prefs)}) }
       catch { await chrome.tabs.create({url:options+'#get'}); return false }
     }
     case 'options': return chrome.tabs.create({url:options+'#attach'}).then(()=>true)
@@ -214,14 +223,23 @@ chrome.tabs.onRemoved.addListener(tab=>{
 })
 chrome.storage.onChanged.addListener((changes,area)=>{
   if (area!=='local' || !changes.settings) return
-  const prefs=changes.settings.newValue
+  const prefs=preferences(changes.settings.newValue)
+  const previous=preferences(changes.settings.oldValue)
+  if (previous.xResolver!==prefs.xResolver) cleanupResolver(previous.xResolver).catch(()=>{})
   refreshTargets().catch(()=>{})
   for (const job of jobs.values()) {
+    if (job.source==='x' && job.xResolver!==prefs.xResolver) job.ctrl.abort(stop('X 解析方式已切换，请重新读取'))
     if (job.source==='reddit' && job.redditComments!==(prefs?.redditComments===true)) job.ctrl.abort(stop('评论选项已改变，请重新读取'))
     if (!active(prefs,job.source) || (!job.admin && !active(prefs,job.target.id))) job.ctrl.abort(stop('规则已停用'))
   }
 })
 chrome.permissions.onRemoved.addListener(permissions=>{
+  if (permissions.origins?.length && permissions.origins.every(o=>tgxOrigins.includes(o))) {
+    for (const job of jobs.values()) if (job.source==='x' && job.xResolver==='tgx') job.ctrl.abort(stop('TGX.one 站点权限已移除'))
+    cleanupResolver('tgx').catch(()=>{})
+    notifyPermissions('tgx-revoked')
+    return
+  }
   refreshTargets().catch(()=>{})
   // Unregistering a script does not stop a copy already running in a tab.
   // Lost host access can prevent tabs.query from reaching that tab, so

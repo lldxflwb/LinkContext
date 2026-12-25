@@ -1,7 +1,7 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "date": "2026-12-25",
-  "scope": "独立 Chromium 与本机 HTTPS 样例。真实网站只读检测、手动暂存与实际归档检查的范围见 testing.md。",
+  "scope": "独立 Chromium 与本机 HTTPS 样例。可用 npm test 依次复现，本轮按套件分开执行。主 Chrome 真实图文读取、TGX.one 和安装包的检查范围见 testing.md。",
   "command": "npm test",
   "environment": {
     "node": "v23.9.0",
@@ -10,609 +10,639 @@
     "ffmpeg": "8.1"
   },
   "summary": {
-    "unit": 55,
+    "unit": 61,
     "fullBrowser": 92,
     "storeBrowser": 20,
-    "fullPlatforms": 56,
-    "storePlatforms": 56,
-    "fullLayout": 360,
-    "storeLayout": 360,
-    "total": 999,
+    "fullPlatforms": 74,
+    "storePlatforms": 74,
+    "fullLayout": 380,
+    "storeLayout": 380,
+    "total": 1081,
     "failed": 0
   },
   "storeVideoHostRequests": 0,
   "sha256": {
     "extension/LICENSE": "b96b6008809e8cec6447e4683ff78eb9564bf4de864e81513583c8a69881abe2",
-    "extension/content.js": "4e5e1f87c37db97f9f908ad8dfd22cfc920a006c55b36a3586cfdbf4c3d2773f",
+    "extension/content.js": "e0d7790e027fed38360610e46f690591b500e5bee4e9c78f81e50dbda824859e",
     "extension/icons/128.png": "9a79ac3ce42b5eeebd4043b90cd1f068ecd77516f4637ec666294a3bac2bfe21",
     "extension/icons/16.png": "4ce800ea467de97226376fedc16e7739c3c821e9e5c8d1237eb5c5a1f334b90a",
     "extension/icons/32.png": "c1698d09ddcaff4ae9a7301c1cd8de64df2d3a16058193d6218603bc53e59a25",
     "extension/icons/48.png": "40cedd5a9f13d9ed16724631d783c8d8162f5b93225eedcf100fc35536e914b6",
     "extension/icons/mark.svg": "fcd475ae45e102019894f79c60b8e56aae01f5af60fe42f0fd28a7c1f458b74d",
-    "extension/manifest.json": "643c8f7b41803b5db158c9d6d5f3ae590aa33e85815fe2d21affb6e2cd2cf048",
+    "extension/manifest.json": "edffab422d5d50d84badbb92df8c3fb846239061a59f2ce071099b07e3acaccc",
     "extension/offscreen/index.html": "c8c5c47b0b45022bd54f4086ff76ba24e72d5c92dbb4ac8c7b2c303832ea5cd3",
-    "extension/offscreen/index.js": "ec8b458639c07920e7922578d825f409c6e7761b143138d073388f5cadb21bb6",
-    "extension/options/index.css": "826ca08a00bdfc1ce38ef7e2c8ffd5765e68b7618dcd7794351986ba965f773d",
-    "extension/options/index.html": "65ee569b560d3eb12705ea00736fdd95092e01751d9ee011faa9f8c18b8afe4f",
-    "extension/options/index.js": "48324f48dd66c3e942f08587ab2ef23c021fb7bc93664e9456ab6456fd5f931b",
-    "extension/probe.js": "e9ff98d73b1d34515909ce07ab9191e79dd650207e58d79eb1e8a2190095edc4",
-    "extension/worker.js": "dd887ca35c87e2edf5c0a3c13dd783522bc54790248cfe001c229e6c6c2bdad1",
+    "extension/offscreen/index.js": "f03278d09ae9ccfe451484264b0f40bf8bfdfc8c517c83efe7e8008754f42dad",
+    "extension/options/index.css": "1e485b40aaa8678946f5f38ccde9b922019ab3541a81ad01b83da8d6cffed927",
+    "extension/options/index.html": "8f7f5ec492800b50737d181fc7f5a29c5dba5b25de35e7ee87efb67b4534af2f",
+    "extension/options/index.js": "5ef63f9284f8d4b5e6de77469e811b545f698c6495fce7057060de1c357f63f8",
+    "extension/probe.js": "f717e2229000601d848727e9580cc6cb20b78ce23ac543fa5f93b6796ba7a3d2",
+    "extension/worker.js": "94ff73218b1e4fada06347fc918d26681218168b701406fda7674d9d53d0acb1",
     "extension-store/LICENSE": "b96b6008809e8cec6447e4683ff78eb9564bf4de864e81513583c8a69881abe2",
-    "extension-store/content.js": "e3a349951c1b2a85f5095437ea531631bcf06d7104831219a0b260358a13f166",
+    "extension-store/content.js": "85a18be5860051a8786a10a409a08700063d781996d5ebde723182f51038dfad",
     "extension-store/icons/128.png": "9a79ac3ce42b5eeebd4043b90cd1f068ecd77516f4637ec666294a3bac2bfe21",
     "extension-store/icons/16.png": "4ce800ea467de97226376fedc16e7739c3c821e9e5c8d1237eb5c5a1f334b90a",
     "extension-store/icons/32.png": "c1698d09ddcaff4ae9a7301c1cd8de64df2d3a16058193d6218603bc53e59a25",
     "extension-store/icons/48.png": "40cedd5a9f13d9ed16724631d783c8d8162f5b93225eedcf100fc35536e914b6",
     "extension-store/icons/mark.svg": "fcd475ae45e102019894f79c60b8e56aae01f5af60fe42f0fd28a7c1f458b74d",
-    "extension-store/manifest.json": "17bb96233f8281faca411b7579894da582c0a243b053ae639f77ff0e6b83d325",
-    "extension-store/options/index.css": "826ca08a00bdfc1ce38ef7e2c8ffd5765e68b7618dcd7794351986ba965f773d",
-    "extension-store/options/index.html": "65ee569b560d3eb12705ea00736fdd95092e01751d9ee011faa9f8c18b8afe4f",
-    "extension-store/options/index.js": "7d1b920ebdf2036f88213bea2ea107add56b2d7fa8a0b74a986b3d74bf179e4a",
-    "extension-store/probe.js": "1dd45adecb9199da0ace0a8aafb700a896feef9c100abe2f82e8bbd7460ebacd",
-    "extension-store/worker.js": "1fef0d4114470f664e0e58aa47d8fa1b4559caab4789883dda1e7722b59a36e9"
+    "extension-store/manifest.json": "10e6a7a1296049b848ac16bea6d6eec4a880615c9ef8d950304ae01d354d9529",
+    "extension-store/options/index.css": "1e485b40aaa8678946f5f38ccde9b922019ab3541a81ad01b83da8d6cffed927",
+    "extension-store/options/index.html": "8f7f5ec492800b50737d181fc7f5a29c5dba5b25de35e7ee87efb67b4534af2f",
+    "extension-store/options/index.js": "742477d79ad1760f1441671b9de0ccc69b79b1314557d207706e7a84f34454fb",
+    "extension-store/probe.js": "914d4025f4964aa151a574e380faf1e7855841c1779ede432828e26dab59b688",
+    "extension-store/worker.js": "56c32f457467566bea00cdb0fb786b1678d62cf7a2029c3a16cd21e8a9678dee"
   },
   "unit": [
     {
       "title": "X 编号全程保持字符串，兼容分享参数、旧域名、i/web、图片和视频路径",
       "ok": true,
-      "ms": 1.454084
+      "ms": 1.502208
     },
     {
       "title": "拒绝凭据、非网页协议、路径、端口和伪造域名",
       "ok": true,
-      "ms": 0.476834
+      "ms": 0.417458
     },
     {
       "title": "中文标点、无协议、重复链接和富文本按出现顺序归并",
       "ok": true,
-      "ms": 1.472125
+      "ms": 1.490041
     },
     {
       "title": "规则优先级排序稳定，单条链接只选择一个获取适配器",
       "ok": true,
-      "ms": 0.181959
+      "ms": 0.175125
     },
     {
       "title": "既有引用块和块内引用不触发二次读取，其他新增链接仍然识别",
       "ok": true,
-      "ms": 0.637333
+      "ms": 1.548916
     },
     {
       "title": "旧稿中的来源已停用或移除时，引用里的链接仍不被重新读取",
       "ok": true,
-      "ms": 0.136291
+      "ms": 0.478459
     },
     {
       "title": "伪造边界、回车、换行、方向控制符和媒体临时链接不能越过引用区",
       "ok": true,
-      "ms": 0.350375
+      "ms": 0.906
     },
     {
       "title": "仅提示为默认，平台可以独立设置，未知值不能启用自动发送",
       "ok": true,
-      "ms": 0.260958
+      "ms": 0.32125
     },
     {
       "title": "计划优先 MP4 或取帧，每个视频仅一种形式，正文内不混入文件引用",
       "ok": true,
-      "ms": 0.847541
+      "ms": 0.930541
     },
     {
       "title": "封面不自动替代视频，超限、无入口、缺失或无正文时保守处理",
       "ok": true,
-      "ms": 1.096333
+      "ms": 1.266458
     },
     {
       "title": "图片取消、跳过来源和外部说明清单只包含最终选择",
       "ok": true,
-      "ms": 0.277791
+      "ms": 0.198084
     },
     {
       "title": "媒体优先选择当前提问框的专用入口",
       "ok": true,
-      "ms": 0.303959
+      "ms": 0.311958
     },
     {
       "title": "媒体地址限制到 HTTPS、指定路径及主机，禁止凭据、端口和重定向代理",
       "ok": true,
-      "ms": 0.414542
+      "ms": 0.481375
     },
     {
       "title": "不信任扩展名，检查文件签名和媒体 MIME",
       "ok": true,
-      "ms": 0.426458
+      "ms": 0.113666
     },
     {
       "title": "流式读取在响应头虚报体积、文件截断及取消时终止",
       "ok": true,
-      "ms": 13.766083
+      "ms": 17.805125
     },
     {
       "title": "公开摘要需匹配主帖和时间链接 ID，结果不执行来源 HTML",
       "ok": true,
-      "ms": 0.380167
+      "ms": 0.405292
     },
     {
       "title": "取帧时间严格递增，最后三秒覆盖多个采样点",
       "ok": true,
-      "ms": 0.197083
+      "ms": 0.595833
     },
     {
       "title": "生产包限制域名、隔离执行且无外部可连接接口和远程脚本",
       "ok": true,
-      "ms": 4.654666
+      "ms": 6.609792
     },
     {
       "title": "连续英文分隔链接与附件说明内的链接不混淆",
       "ok": true,
-      "ms": 0.1945
+      "ms": 0.398458
     },
     {
       "title": "拒绝异常字节数与格式冲突的文件引用",
       "ok": true,
-      "ms": 0.089875
+      "ms": 0.130208
     },
     {
       "title": "旧设置沿用发送档位，默认 Markdown 与自动追加开关独立",
       "ok": true,
-      "ms": 0.702708
+      "ms": 1.199
     },
     {
       "title": "单个 UTF-8 文档合并来源，保留顺序与图片索引，跳过的内容和问题不入文档",
       "ok": true,
-      "ms": 2.31825
+      "ms": 2.447875
     },
     {
       "title": "外部 Markdown、图片说明和 HTML 无法注入图片、标题或可执行标签",
       "ok": true,
-      "ms": 0.256375
+      "ms": 0.265125
     },
     {
       "title": "同名文档和原图另行命名，引用与实物名称严格相同",
       "ok": true,
-      "ms": 0.299625
+      "ms": 0.272917
     },
     {
       "title": "长图片说明另起一行，原文件名先展示，说明完整保留",
       "ok": true,
-      "ms": 0.1955
+      "ms": 0.181417
     },
     {
       "title": "文档计入附件上限，编辑器字数上限只计算实际提问",
       "ok": true,
-      "ms": 2.642459
+      "ms": 4.126125
     },
     {
       "title": "暂时禁用与永不支持的入口分开处理，损坏或超限媒体不能自动省略",
       "ok": true,
-      "ms": 0.508708
+      "ms": 0.531459
     },
     {
       "title": "文档只交给匹配的入口，图片优先媒体专用入口",
       "ok": true,
-      "ms": 0.260375
+      "ms": 0.891167
     },
     {
       "title": "生成的文档只能使用安全文件名，拒绝越界、错误类型和大小",
       "ok": true,
-      "ms": 0.658792
+      "ms": 1.859916
     },
     {
       "title": "已验证的资料只在对应草稿附件存在时去重，缺一项触发核对",
       "ok": true,
-      "ms": 0.602958
+      "ms": 1.193875
     },
     {
       "title": "图文版清单和加载目录仅提供本版的最小权限与资源",
       "ok": true,
-      "ms": 6.9165
+      "ms": 10.814292
     },
     {
       "title": "图文版只接受可信的图片路径，播放器地址与伪装的片段均被拒绝",
       "ok": true,
-      "ms": 1.095583
+      "ms": 1.573709
     },
     {
       "title": "图文版过滤响应类型，静态封面地址返回视频时拒收",
       "ok": true,
-      "ms": 8.622
+      "ms": 9.56975
     },
     {
       "title": "完整版只接受完整响应，拒绝分段或实际字节不足的文件",
       "ok": true,
-      "ms": 1.193458
+      "ms": 1.471625
     },
     {
       "title": "图文版的附件计划和通用文件入口拒收视频与取帧，即便伪造偏好",
       "ok": true,
-      "ms": 1.780041
+      "ms": 1.583708
     },
     {
       "title": "时长只有可信秒数能进入说明，错误、负数和文本不会写进文档",
       "ok": true,
-      "ms": 0.299417
+      "ms": 0.801458
     },
     {
       "title": "图文版按来源生成说明，勾选封面、取消、跳过与已有文件重名分别处理",
       "ok": true,
-      "ms": 0.646208
+      "ms": 1.07475
     },
     {
       "title": "图文版纯视频无封面，需单独同意只附提示，无法借接受其他缺项跳过",
       "ok": true,
-      "ms": 0.2915
+      "ms": 0.40025
     },
     {
       "title": "图文版保留上传失败保护，禁用、超限、坏图片都不会静默回退",
       "ok": true,
-      "ms": 0.279708
+      "ms": 0.376417
     },
     {
       "title": "只给两个默认对话站点静态权限，其余的来源、图片域及六个对话平台按需授权",
       "ok": true,
-      "ms": 4.174167
+      "ms": 8.420834
+    },
+    {
+      "title": "抖音搜索浮层提取作品编号并丢弃关键词，笔记搜索结果保留必要的本机分享参数",
+      "ok": true,
+      "ms": 3.537291
     },
     {
       "title": "迁移偏好时保留全局三种方式，只允许 ChatGPT 和 Gemini 单独使用 ZIP",
       "ok": true,
-      "ms": 0.464375
+      "ms": 0.529291
     },
     {
       "title": "不同平台分享文案提取顺序、标点、短链和富文本锚点",
       "ok": true,
-      "ms": 2.382083
+      "ms": 2.032791
     },
     {
       "title": "限制可识别路由，拒绝伪装域名、非常规协议、账号字段、内部页和畸形行号",
       "ok": true,
-      "ms": 0.623375
+      "ms": 1.365917
     },
     {
       "title": "移动端、分享链接与桌面原文统一，保留指定回答、分 P、视频编号与超长数字",
       "ok": true,
-      "ms": 0.803083
+      "ms": 1.32225
     },
     {
       "title": "GitHub 中文文件路径、Issue、PR 和 README 只生成相应官方接口",
       "ok": true,
-      "ms": 0.226042
+      "ms": 0.395208
     },
     {
       "title": "GitHub 公开接口核验编号、字节数与行号，拒绝二进制和部分文件",
       "ok": true,
-      "ms": 10.664917
+      "ms": 15.2955
     },
     {
       "title": "各来源的图片域名互不通用，拒绝非 HTTPS、错误后缀、流地址和无关 GitHub 路径",
       "ok": true,
-      "ms": 0.770917
+      "ms": 0.752583
     },
     {
       "title": "同一短链与原文只附一次，两段手动选择不合并，追加正文不递归匹配",
       "ok": true,
-      "ms": 2.12075
+      "ms": 2.193458
     },
     {
       "title": "分享参数和临时签名从生成的 Markdown 与追加正文中移除，原提问由用户掌控",
       "ok": true,
-      "ms": 0.448917
+      "ms": 0.41925
     },
     {
       "title": "ZIP 仅占一个上传位置，内置文件固定命名，外部与已有附件重名时避让",
       "ok": true,
-      "ms": 0.527708
+      "ms": 0.491583
     },
     {
       "title": "ZIP 限制按包内文件数、预计字节与外部附件总数分别检查",
       "ok": true,
-      "ms": 0.55275
+      "ms": 0.612666
     },
     {
       "title": "只有 ZIP 入口也可附加图片，其他平台视频始终标记为仅封面，X 保留拼图",
       "ok": true,
-      "ms": 0.250167
+      "ms": 0.260208
     },
     {
       "title": "ZIP 入口缺失、暂时禁用与用户开启的无文件回退分开处理",
       "ok": true,
-      "ms": 0.174875
+      "ms": 0.210125
     },
     {
       "title": "ZIP 在任何读取前拒绝目录、重复、类型伪装、嵌套文件、未授权视频和损坏清单",
       "ok": true,
-      "ms": 0.658292
+      "ms": 1.459834
     },
     {
       "title": "ZIP 使用标准 ZIP32，本机压缩 Markdown，下载内容可解压且可中止",
       "ok": true,
-      "ms": 7.285416
+      "ms": 9.79375
+    },
+    {
+      "title": "本机始终是默认值。仅 X 的外部解析需要 TGX，不会同时申请 X 会话权限",
+      "ok": true,
+      "ms": 0.72525
+    },
+    {
+      "title": "TGX 核验作者和时间，单独区分纯文字与未证实的媒体",
+      "ok": true,
+      "ms": 0.98125
+    },
+    {
+      "title": "TGX 拒收头像、重复图片和第三方路径，视频封面不当作原图",
+      "ok": true,
+      "ms": 0.364458
+    },
+    {
+      "title": "TGX 专用视频地址仅在明确启用外部解析后允许，且拒绝其他域名、跳转和不完整响应",
+      "ok": true,
+      "ms": 11.921417
+    },
+    {
+      "title": "本机图集 ZIP 允许完整保存百张照片，聊天 ZIP 仍受原有上限约束",
+      "ok": true,
+      "ms": 11.893375
     }
   ],
   "fullBrowser": [
     {
       "title": "生产包 · 默认只提示，零读帖、零附加，原生发送一次",
       "ok": true,
-      "ms": 1825
+      "ms": 1542
     },
     {
       "title": "生产包 · 未授权时二档阻止发送，不访问 X",
       "ok": true,
-      "ms": 2028
+      "ms": 2199
     },
     {
       "title": "生产包 · 实际设置页选择两个平台的不同偏好",
       "ok": true,
-      "ms": 330
+      "ms": 622
     },
     {
       "title": "生产包 · 关闭并重启 Chromium，平台偏好仍生效",
       "ok": true,
-      "ms": 156
+      "ms": 318
     },
     {
       "title": "自动文档 · 真实粘贴倒计时后只提交一次，保持原文",
       "ok": true,
-      "ms": 7434
+      "ms": 7750
     },
     {
       "title": "自动文档 · 倒计时中关闭回退开关，未开始的正文追加立即停止",
       "ok": true,
-      "ms": 5938
+      "ms": 5992
     },
     {
       "title": "自动文档 · 仅能确认原文而缺少文档回执时禁止重发",
       "ok": true,
-      "ms": 20067
+      "ms": 20099
     },
     {
       "title": "附件核验 · 原图失败不交付文档，不自动换成正文",
       "ok": true,
-      "ms": 2777
+      "ms": 2664
     },
     {
       "title": "附件核验 · 文档被拒后手动重试不重复上传图片，停在草稿",
       "ok": true,
-      "ms": 6684
+      "ms": 6380
     },
     {
       "title": "附件核验 · 文档上传被拒，明确选择改为仅追加文字后不再上传",
       "ok": true,
-      "ms": 3498
+      "ms": 3521
     },
     {
       "title": "附件核验 · 相似文件名无法冒充文档完成",
       "ok": true,
-      "ms": 2612
+      "ms": 2854
     },
     {
       "title": "附件核验 · 原生发送前删除一张配图会提示，禁止重复附加",
       "ok": true,
-      "ms": 6149
+      "ms": 6130
     },
     {
       "title": "附件核验 · 草稿再添加链接，只读取新链接且不占用已有文件名",
       "ok": true,
-      "ms": 7966
+      "ms": 8065
     },
     {
       "title": "附件核验 · 旧草稿已有同名文档时暂停自动模式，明确选择才另加",
       "ok": true,
-      "ms": 3920
+      "ms": 3953
     },
     {
       "title": "文档核对 · 多来源去重、逐图选择和下载与提交逐字节一致",
       "ok": true,
-      "ms": 7639
+      "ms": 7771
     },
     {
       "title": "文档核对 · 取消不写入不上传，另一平台可单独设置资料形式",
       "ok": true,
-      "ms": 6156
+      "ms": 6246
     },
     {
       "title": "文档核对 · 暂时禁用的文件入口不能触发自动回退",
       "ok": true,
-      "ms": 4190
+      "ms": 4246
     },
     {
       "title": "文档核对 · 预览后入口消失，不擅自改写或上传",
       "ok": true,
-      "ms": 3311
+      "ms": 3349
     },
     {
       "title": "文档核对 · 不支持文件时，确认前只预览内联内容，取消无副作用",
       "ok": true,
-      "ms": 3070
+      "ms": 3097
     },
     {
       "title": "Markdown · chatgpt 默认只提示，点击后图文入稿，发送时不重复读取或上传",
       "ok": true,
-      "ms": 6488
+      "ms": 6306
     },
     {
       "title": "Markdown · chatgpt 自动提交保留原文，视频只选一种且文档索引一致",
       "ok": true,
-      "ms": 7429
+      "ms": 7257
     },
     {
       "title": "无文件入口 · chatgpt 开启回退直接追加正文，明确图片未附加",
       "ok": true,
-      "ms": 3797
+      "ms": 3696
     },
     {
       "title": "Markdown · gemini 默认只提示，点击后图文入稿，发送时不重复读取或上传",
       "ok": true,
-      "ms": 6373
+      "ms": 6291
     },
     {
       "title": "Markdown · gemini 自动提交保留原文，视频只选一种且文档索引一致",
       "ok": true,
-      "ms": 7231
+      "ms": 7216
     },
     {
       "title": "无文件入口 · gemini 开启回退直接追加正文，明确图片未附加",
       "ok": true,
-      "ms": 3692
+      "ms": 3638
     },
     {
       "title": "仅图片入口 · 自动回退为正文，原图照常交付且只发一次",
       "ok": true,
-      "ms": 5490
+      "ms": 5119
     },
     {
       "title": "无文件入口 · 回退关闭时暂停，可仅本次改为直接追加正文",
       "ok": true,
-      "ms": 3103
+      "ms": 3046
     },
     {
       "title": "无文件入口 · 纯图、图片读取失败和仅封面都不会变成仅链接发送",
       "ok": true,
-      "ms": 8267
+      "ms": 7889
     },
     {
       "title": "管理页 · 真实控件检测使用内置样例，零访问、零上传、零发送",
       "ok": true,
-      "ms": 584
+      "ms": 513
     },
     {
       "title": "管理页 · X 样例独立读取，拒绝回复、头像和引用帖媒体",
       "ok": true,
-      "ms": 2003
+      "ms": 1946
     },
     {
       "title": "管理页 · 并行测试两种来源，改写链接清除旧任务，保留另一条结果",
       "ok": true,
-      "ms": 2377
+      "ms": 2310
     },
     {
       "title": "chatgpt · 默认档主动附加，仅草稿，原问题和已有文件保留",
       "ok": true,
-      "ms": 5877
+      "ms": 5901
     },
     {
       "title": "chatgpt · 先读后确认，取消无副作用，再确认只发一次",
       "ok": true,
-      "ms": 7701
+      "ms": 7865
     },
     {
       "title": "chatgpt · 发送时才读取，同一视频自动按平台选一种形式",
       "ok": true,
-      "ms": 8075
+      "ms": 8168
     },
     {
       "title": "gemini · 默认档主动附加，仅草稿，原问题和已有文件保留",
       "ok": true,
-      "ms": 5915
+      "ms": 5933
     },
     {
       "title": "gemini · 先读后确认，取消无副作用，再确认只发一次",
       "ok": true,
-      "ms": 7718
+      "ms": 7849
     },
     {
       "title": "gemini · 发送时才读取，同一视频自动按平台选一种形式",
       "ok": true,
-      "ms": 8144
+      "ms": 8164
     },
     {
       "title": "多条链接 · 多图逐项选择、调整顺序、规范 ID 去重",
       "ok": true,
-      "ms": 7177
+      "ms": 7197
     },
     {
       "title": "纯图片帖 · 无正文也能发送，已上传图像在清单中",
       "ok": true,
-      "ms": 4563
+      "ms": 4654
     },
     {
       "title": "完整版 · ChatGPT 预览保持拼图，手动下载的 MP4 与原文件逐字节相同",
       "ok": true,
-      "ms": 5123
+      "ms": 5099
     },
     {
       "title": "Gemini · 页面不支持 MP4 时选本地拼图",
       "ok": true,
-      "ms": 6595
+      "ms": 6572
     },
     {
       "title": "Gemini · 主动切换视频形式，草稿只附加选择的取帧图",
       "ok": true,
-      "ms": 7421
+      "ms": 7438
     },
     {
       "title": "chatgpt · 超过 9000 字的长文保留首尾，编辑器接受完整草稿",
       "ok": true,
-      "ms": 3996
+      "ms": 3842
     },
     {
       "title": "gemini · 超过 9000 字的长文保留首尾，编辑器接受完整草稿",
       "ok": true,
-      "ms": 3886
+      "ms": 3950
     },
     {
       "title": "仅封面 · 自动发送暂停，手动选仅文字不附封面",
       "ok": true,
-      "ms": 4065
+      "ms": 4060
     },
     {
       "title": "中止读取 · 不可见、删除、错误类型均不发送",
       "ok": true,
-      "ms": 3212
+      "ms": 3160
     },
     {
       "title": "不能接管的编辑器 · 仅提示加入草稿，不与原站竞争",
       "ok": true,
-      "ms": 1067
+      "ms": 1099
     },
     {
       "title": "跳过与普通提问 · 不影响原站发送",
       "ok": true,
-      "ms": 3201
+      "ms": 3187
     },
     {
       "title": "中文组词、Shift+Enter、合成事件、旧草稿恢复均不自动发送",
       "ok": true,
-      "ms": 4116
+      "ms": 4105
     },
     {
       "title": "富文本锚点 · 识别不显示 URL 的链接，保留原标签",
       "ok": true,
-      "ms": 3860
+      "ms": 3904
     },
     {
       "title": "拖入链接 · 识别原站接收的文本，不触发粘贴后自动发送",
       "ok": true,
-      "ms": 5910
+      "ms": 5900
     },
     {
       "title": "主动粘贴 · 资料齐备后完整倒计时 3 秒自动提交",
       "ok": true,
-      "ms": 6453
+      "ms": 6469
     },
     {
       "title": "主动粘贴 · 倒计时中按发送键仅提前执行同一任务",
       "ok": true,
-      "ms": 6786
+      "ms": 6800
     },
     {
       "title": "主动粘贴 · 手动取消 取消倒计时，零提交",
       "ok": true,
-      "ms": 6675
+      "ms": 6616
     },
     {
       "title": "主动粘贴 · 继续编辑 取消倒计时，零提交",
       "ok": true,
-      "ms": 6629
+      "ms": 6648
     },
     {
       "title": "主动粘贴 · 切回确认 取消倒计时，零提交",
       "ok": true,
-      "ms": 6579
+      "ms": 6594
     },
     {
       "title": "主动粘贴 · 更换对话 取消倒计时，零提交",
       "ok": true,
-      "ms": 6584
+      "ms": 6625
     },
     {
       "title": "主动粘贴 · 新增附件 取消倒计时，零提交",
@@ -622,62 +652,62 @@
     {
       "title": "读取过程中改写草稿、删除链接不覆盖新内容",
       "ok": true,
-      "ms": 3200
+      "ms": 3154
     },
     {
       "title": "平台不接收正文 · 不上传文件、不发送、提供后备操作",
       "ok": true,
-      "ms": 2677
+      "ms": 2664
     },
     {
       "title": "附件失败 · 文件不会出现在正文中、不重发，明确重试仅保留草稿",
       "ok": true,
-      "ms": 4934
+      "ms": 4937
     },
     {
       "title": "发送按钮提前可用 · 仍等待实际上传完成",
       "ok": true,
-      "ms": 7106
+      "ms": 7196
     },
     {
       "title": "文件入口隐藏状态字段 · 组合文件名、移除控件和发送按钮恢复验证",
       "ok": true,
-      "ms": 6369
+      "ms": 6472
     },
     {
       "title": "多图中途失败 · 仅重试剩余文件，已上传的第一张不重复",
       "ok": true,
-      "ms": 7496
+      "ms": 7521
     },
     {
       "title": "仅有本地缩略图和移除按钮 · 拒绝前不能把预览当作完成",
       "ok": true,
-      "ms": 5752
+      "ms": 5685
     },
     {
       "title": "上传过程中取消 · 提示文件不会撤回，等待后仍零发送",
       "ok": true,
-      "ms": 4822
+      "ms": 4769
     },
     {
       "title": "未知发送回执 · 不自动重发，重复操作也不增加请求",
       "ok": true,
-      "ms": 19076
+      "ms": 18983
     },
     {
       "title": "切换原帖标签为用户接管 · 取消发送，不关闭该页",
       "ok": true,
-      "ms": 4791
+      "ms": 4814
     },
     {
       "title": "任务来源验证 · 其他标签页不可复用临时文件",
       "ok": true,
-      "ms": 3153
+      "ms": 3117
     },
     {
       "title": "chatgpt · 新来源模板复用，模拟目标也能合并两类来源",
       "ok": true,
-      "ms": 1292
+      "ms": 1230
     },
     {
       "title": "gemini · 新来源模板复用，模拟目标也能合并两类来源",
@@ -687,773 +717,953 @@
     {
       "title": "notebook · 新来源模板复用，模拟目标也能合并两类来源",
       "ok": true,
-      "ms": 2877
+      "ms": 2844
     },
     {
       "title": "非激活页只有图片链接 · 主帖组件补取原图和说明，按图号去重",
       "ok": true,
-      "ms": 3548
+      "ms": 3566
     },
     {
       "title": "图片懒加载 · 无可用文件时绝不误判纯文字帖",
       "ok": true,
-      "ms": 2585
+      "ms": 2571
     },
     {
       "title": "主帖有空图片占位或序号缺口 · 保留草稿，不自动附加",
       "ok": true,
-      "ms": 4706
+      "ms": 4655
     },
     {
       "title": "正文里的图片链接不冒充主帖媒体",
       "ok": true,
-      "ms": 3074
+      "ms": 3070
     },
     {
       "title": "登录提示 · 保留原文，不请求公开摘要",
       "ok": true,
-      "ms": 1083
+      "ms": 1069
     },
     {
       "title": "主帖超时 · 仅此时尝试公开摘要，缺失警告阻止自动发送",
       "ok": true,
-      "ms": 32762
+      "ms": 32704
     },
     {
       "title": "图片背景样式 · 能识别且只附加一次",
       "ok": true,
-      "ms": 4690
+      "ms": 4634
     },
     {
       "title": "原站自动翻译 · 优先提取原文",
       "ok": true,
-      "ms": 3535
+      "ms": 3519
     },
     {
       "title": "取消确认 · 释放临时文件，未上传、未提交且仍可重新确认",
       "ok": true,
-      "ms": 3464
+      "ms": 3389
     },
     {
       "title": "多次点击加入草稿 · 不重复附加，也不提交",
       "ok": true,
-      "ms": 5374
+      "ms": 5350
     },
     {
       "title": "原有附件上传未完成 · 不写入也不触发自动发送",
       "ok": true,
-      "ms": 257
+      "ms": 316
     },
     {
       "title": "原有附件状态不明 · 停止附加并保留草稿",
       "ok": true,
-      "ms": 288
+      "ms": 274
     },
     {
       "title": "上传期间改写文字与附件 · 停止任务，不覆盖变更",
       "ok": true,
-      "ms": 4533
+      "ms": 4510
     },
     {
       "title": "仅草稿页面 · 核对文件成功后停在草稿",
       "ok": true,
-      "ms": 5353
+      "ms": 5380
     },
     {
       "title": "页面脚本不能以合成事件启动发送",
       "ok": true,
-      "ms": 1629
+      "ms": 1631
     },
     {
       "title": "后台休眠 · 完成的预览可恢复，仍需主动附加",
       "ok": true,
-      "ms": 5446
+      "ms": 5410
     },
     {
       "title": "后台中断 · 上传中强制停止 Worker，不重放上传也不提交",
       "ok": true,
-      "ms": 6583
+      "ms": 6569
     },
     {
       "title": "平台附件上限 · 已有十项时不再上传",
       "ok": true,
-      "ms": 2101
+      "ms": 2106
     },
     {
       "title": "关闭正文回退 · 有图片但找不到 file 输入框时暂停",
       "ok": true,
-      "ms": 2079
+      "ms": 2051
     },
     {
       "title": "规则停用 · 不再读取，原生发送不受影响",
       "ok": true,
-      "ms": 1451
+      "ms": 1394
     }
   ],
   "storeBrowser": [
     {
       "title": "图文版 · 权限、样例和来源预览只列静态封面与时长",
       "ok": true,
-      "ms": 4550
+      "ms": 4154
     },
     {
       "title": "图文版 · chatgpt 默认不访问，用户操作后只把封面与文档加入草稿",
       "ok": true,
-      "ms": 7177
+      "ms": 7246
     },
     {
       "title": "图文版 · chatgpt 确认预览、下载与一次提交使用相同的 Markdown",
       "ok": true,
-      "ms": 7505
+      "ms": 7706
     },
     {
       "title": "图文版 · chatgpt 无文件入口只追加视频说明，无虚构的封面附件",
       "ok": true,
-      "ms": 3622
+      "ms": 4645
     },
     {
       "title": "图文版 · gemini 默认不访问，用户操作后只把封面与文档加入草稿",
       "ok": true,
-      "ms": 7059
+      "ms": 7131
     },
     {
       "title": "图文版 · gemini 确认预览、下载与一次提交使用相同的 Markdown",
       "ok": true,
-      "ms": 7446
+      "ms": 7634
     },
     {
       "title": "图文版 · gemini 无文件入口只追加视频说明，无虚构的封面附件",
       "ok": true,
-      "ms": 4081
+      "ms": 3762
     },
     {
       "title": "图文版 · 完整入口直接追加正文，封面在核对后才写入附件清单",
       "ok": true,
-      "ms": 5574
+      "ms": 5796
     },
     {
       "title": "图文版 · 取消封面后文档和复制正文仍保留视频说明",
       "ok": true,
-      "ms": 4304
+      "ms": 4324
     },
     {
       "title": "图文版 · 静态封面失效时自动模式保留说明，不改用视频",
       "ok": true,
-      "ms": 5062
+      "ms": 6168
     },
     {
       "title": "图文版 · 无封面不猜测时长，忽略孤立的播放进度",
       "ok": true,
-      "ms": 4064
+      "ms": 4096
     },
     {
       "title": "图文版 · 空视频帖保留草稿，用户明确选择后才只附提示",
       "ok": true,
-      "ms": 4813
+      "ms": 5128
     },
     {
       "title": "图文版 · 没有正文但有静态封面时不冒充完整视频",
       "ok": true,
-      "ms": 6265
+      "ms": 6248
     },
     {
       "title": "图文版 · 时长取总时长，多个视频和普通图片按各自来源排序",
       "ok": true,
-      "ms": 4076
+      "ms": 4131
     },
     {
       "title": "图文版 · 页面静态图片和总时长标签，精确使用原封面链接",
       "ok": true,
-      "ms": 3560
+      "ms": 4050
     },
     {
       "title": "图文版 · 引用帖视频和正文内链接不冒充主帖视频",
       "ok": true,
-      "ms": 3095
+      "ms": 3080
     },
     {
       "title": "图文版 · 嵌套媒体按视频序号去重，背景封面和分开的总时长可读取",
       "ok": true,
-      "ms": 4017
+      "ms": 3563
     },
     {
       "title": "图文版 · 只有文档入口仍可附带说明，关闭回退时无入口则暂停",
       "ok": true,
-      "ms": 7707
+      "ms": 8586
     },
     {
       "title": "图文版 · 封面选中后上传被拒不会静默省略或自动发送",
       "ok": true,
-      "ms": 3578
+      "ms": 3629
     },
     {
       "title": "图文版 · 懒加载图片仍可补全，缺图时仍暂停",
       "ok": true,
-      "ms": 6405
+      "ms": 6540
     }
   ],
   "fullPlatforms": [
     {
       "title": "按需站点 · 注册六个目标，停用后只撤除对应脚本",
       "ok": true,
-      "ms": 11
+      "ms": 27
     },
     {
       "title": "临时检测 · 精确选择标签页，八个平台都不读取草稿内容、不新增脚本",
       "ok": true,
-      "ms": 5420
+      "ms": 6378
     },
     {
       "title": "来源 · github 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3282
+      "ms": 3146
     },
     {
       "title": "来源 · file 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3181
+      "ms": 3173
     },
     {
       "title": "来源 · issue 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3175
+      "ms": 2918
     },
     {
       "title": "来源 · pull 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3109
+      "ms": 3176
     },
     {
       "title": "来源 · wechat 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3599
+      "ms": 3870
     },
     {
       "title": "来源 · zhihu 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3142
+      "ms": 3131
     },
     {
       "title": "来源 · article 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3239
+      "ms": 3134
     },
     {
       "title": "来源 · question 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 2635
+      "ms": 3152
     },
     {
       "title": "来源 · xhsShort 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3541
+      "ms": 3914
     },
     {
       "title": "来源 · douyin 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3559
+      "ms": 3851
     },
     {
       "title": "来源 · dyShort 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3541
+      "ms": 4117
     },
     {
       "title": "来源 · dyVideo 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3543
+      "ms": 3688
     },
     {
       "title": "来源 · bShort 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3074
+      "ms": 3199
     },
     {
       "title": "来源 · youtube 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3058
+      "ms": 3108
     },
     {
       "title": "来源 · inline 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3541
+      "ms": 4698
     },
     {
       "title": "来源 · rotated 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3541
+      "ms": 3600
+    },
+    {
+      "title": "来源 · redAlbum 仅预览目标内容，核对图数和引用边界",
+      "ok": true,
+      "ms": 3689
     },
     {
       "title": "来源 · reddit 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3024
+      "ms": 3188
     },
     {
       "title": "来源 · weibo 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3041
+      "ms": 3075
     },
     {
       "title": "GitHub · 网页不完整时只查询官方公开接口",
       "ok": true,
-      "ms": 6106
+      "ms": 5786
     },
     {
       "title": "短链与原文 · 按已核对的最终链接合并，保存草稿不会重复读取或上传",
       "ok": true,
-      "ms": 6706
+      "ms": 6581
     },
     {
       "title": "Reddit · 只在主动开启后选取前三条可见评论",
       "ok": true,
-      "ms": 5499
+      "ms": 5856
     },
     {
       "title": "分享文案 · 小红书保留打开参数，传给模型的文档隐藏临时参数",
       "ok": true,
-      "ms": 7650
+      "ms": 7296
+    },
+    {
+      "title": "抖音大图集 · 120 个背景和前景节点只下载 60 个文件，解压后逐字节核对顺序",
+      "ok": true,
+      "ms": 3663
+    },
+    {
+      "title": "TGX 解析 · 外部开关先披露网址和接收方，取消和默认提示不触发访问",
+      "ok": true,
+      "ms": 1985
+    },
+    {
+      "title": "图集并发 · 60 和 17 张图按来源隔离，重读和取消互不影响",
+      "ok": true,
+      "ms": 3385
+    },
+    {
+      "title": "TGX 解析 · 只提交规范化公开 X 网址，不发送查询参数、问题、作者简介或 CDN 地址",
+      "ok": true,
+      "ms": 3701
+    },
+    {
+      "title": "TGX 解析 · 视频按版本处理，图文版只附静态封面和提示",
+      "ok": true,
+      "ms": 7200
+    },
+    {
+      "title": "TGX 解析 · wrong 外部异常不能回退到个人账号或自动提交",
+      "ok": true,
+      "ms": 2654
+    },
+    {
+      "title": "TGX 解析 · missing 外部异常不能回退到个人账号或自动提交",
+      "ok": true,
+      "ms": 1657
+    },
+    {
+      "title": "TGX 解析 · 切换时不重放原有提问，旧结果失效，重新读取才走本机",
+      "ok": true,
+      "ms": 5637
+    },
+    {
+      "title": "TGX 解析 · 原站需要登录时仍然只访问本机，绝不自动改用第三方",
+      "ok": true,
+      "ms": 1116
+    },
+    {
+      "title": "TGX 解析 · 切换方式时清理本次外部文件和衍生图，保留其他来源",
+      "ok": true,
+      "ms": 4999
+    },
+    {
+      "title": "TGX 解析 · 正在等待外部结果时切回本机，停止旧请求并关闭专属临时标签",
+      "ok": true,
+      "ms": 2871
     },
     {
       "title": "保护 · gap 访问异常、跳站或缺图均不自动提交",
       "ok": true,
-      "ms": 4105
+      "ms": 4110
+    },
+    {
+      "title": "保护 · dyPartial 访问异常、跳站或缺图均不自动提交",
+      "ok": true,
+      "ms": 4128
+    },
+    {
+      "title": "保护 · dyMixed 访问异常、跳站或缺图均不自动提交",
+      "ok": true,
+      "ms": 3042
     },
     {
       "title": "保护 · blocked 访问异常、跳站或缺图均不自动提交",
       "ok": true,
-      "ms": 1074
+      "ms": 1171
     },
     {
       "title": "保护 · expired 访问异常、跳站或缺图均不自动提交",
       "ok": true,
-      "ms": 2561
+      "ms": 2767
     },
     {
       "title": "保护 · external 访问异常、跳站或缺图均不自动提交",
       "ok": true,
-      "ms": 1076
+      "ms": 1177
+    },
+    {
+      "title": "保护 · dySameCount 访问异常、跳站或缺图均不自动提交",
+      "ok": true,
+      "ms": 4233
+    },
+    {
+      "title": "保护 · dySurplus 访问异常、跳站或缺图均不自动提交",
+      "ok": true,
+      "ms": 4145
+    },
+    {
+      "title": "保护 · redEmpty 访问异常、跳站或缺图均不自动提交",
+      "ok": true,
+      "ms": 4157
+    },
+    {
+      "title": "保护 · redSummary 访问异常、跳站或缺图均不自动提交",
+      "ok": true,
+      "ms": 4147
     },
     {
       "title": "保护 · mismatch 访问异常、跳站或缺图均不自动提交",
       "ok": true,
-      "ms": 1063
+      "ms": 1314
     },
     {
       "title": "保护 · idConflict 访问异常、跳站或缺图均不自动提交",
       "ok": true,
-      "ms": 1066
+      "ms": 1157
     },
     {
       "title": "保护 · preview 访问异常、跳站或缺图均不自动提交",
       "ok": true,
-      "ms": 4110
+      "ms": 4142
     },
     {
       "title": "目标 · kimi 确认后交付原图和 Markdown，原问题保留且仅提交一次",
       "ok": true,
-      "ms": 6454
+      "ms": 6413
     },
     {
       "title": "目标 · kimi 无文件入口回退正文，核对编辑器原生输入",
       "ok": true,
-      "ms": 3781
+      "ms": 3096
     },
     {
       "title": "目标 · deepseek 确认后交付原图和 Markdown，原问题保留且仅提交一次",
       "ok": true,
-      "ms": 6445
+      "ms": 6452
     },
     {
       "title": "目标 · deepseek 无文件入口回退正文，核对编辑器原生输入",
       "ok": true,
-      "ms": 2595
+      "ms": 2602
     },
     {
       "title": "目标 · doubao 确认后交付原图和 Markdown，原问题保留且仅提交一次",
       "ok": true,
-      "ms": 6372
+      "ms": 6475
     },
     {
       "title": "目标 · doubao 无文件入口回退正文，核对编辑器原生输入",
       "ok": true,
-      "ms": 2579
+      "ms": 2587
     },
     {
       "title": "目标 · grok 确认后交付原图和 Markdown，原问题保留且仅提交一次",
       "ok": true,
-      "ms": 6364
+      "ms": 6476
     },
     {
       "title": "目标 · grok 无文件入口回退正文，核对编辑器原生输入",
       "ok": true,
-      "ms": 2572
+      "ms": 3111
     },
     {
       "title": "目标 · aistudio 确认后交付原图和 Markdown，原问题保留且仅提交一次",
       "ok": true,
-      "ms": 6413
+      "ms": 6538
     },
     {
       "title": "目标 · aistudio 无文件入口回退正文，核对编辑器原生输入",
       "ok": true,
-      "ms": 3573
+      "ms": 3191
     },
     {
       "title": "目标 · claude 确认后交付原图和 Markdown，原问题保留且仅提交一次",
       "ok": true,
-      "ms": 6389
+      "ms": 6420
     },
     {
       "title": "目标 · claude 无文件入口回退正文，核对编辑器原生输入",
       "ok": true,
-      "ms": 3051
+      "ms": 3128
     },
     {
       "title": "无法唯一定位发送按钮时仅允许加入草稿",
       "ok": true,
-      "ms": 4361
+      "ms": 4373
     },
     {
       "title": "撤销平台权限时正在运行的内容脚本退出，不再响应输入",
       "ok": true,
-      "ms": 889
+      "ms": 924
     },
     {
       "title": "站内跳转 · 离开聊天进入反馈或登录表单后不再识别草稿",
       "ok": true,
-      "ms": 1966
+      "ms": 1918
     },
     {
       "title": "ZIP · chatgpt 预览、下载、实际交付逐字节一致且仅占一个附件",
       "ok": true,
-      "ms": 6042
+      "ms": 6060
     },
     {
       "title": "ZIP · gemini 预览、下载、实际交付逐字节一致且仅占一个附件",
       "ok": true,
-      "ms": 6291
+      "ms": 6017
     },
     {
       "title": "ZIP · Gemini 仅压缩包入口按平台限制排除视频与音频",
       "ok": true,
-      "ms": 6112
+      "ms": 6225
     },
     {
       "title": "ZIP · 不支持时明确选择 Markdown，已拒收的文件不能静默重发",
       "ok": true,
-      "ms": 6634
+      "ms": 6835
     },
     {
       "title": "ZIP · 仅当前提问切换，设置页按平台独立保存",
       "ok": true,
-      "ms": 5156
+      "ms": 4908
     },
     {
       "title": "暂存 · 不同页面的正文、选区和图片只在按序勾选后进入 ZIP",
       "ok": true,
-      "ms": 3040
+      "ms": 3341
     },
     {
       "title": "暂存 · 选择界面中粘贴链接不会开始读取或自动发送",
       "ok": true,
-      "ms": 5204
+      "ms": 5335
     },
     {
       "title": "暂存 · 打开已有草稿后网页重建界面，无需新增第二项或编辑即可选取",
       "ok": true,
-      "ms": 1579
+      "ms": 1456
     },
     {
       "title": "暂存 · 移除或过期必须撤销预览，未点击的提问链接不被读取",
       "ok": true,
-      "ms": 1049
+      "ms": 1495
     },
     {
       "title": "暂存 · 从管理页添加本地图片与已识别链接一起预览、取消和清空",
       "ok": true,
-      "ms": 3191
+      "ms": 3334
     }
   ],
   "storePlatforms": [
     {
       "title": "按需站点 · 注册六个目标，停用后只撤除对应脚本",
       "ok": true,
-      "ms": 8
+      "ms": 26
     },
     {
       "title": "临时检测 · 精确选择标签页，八个平台都不读取草稿内容、不新增脚本",
       "ok": true,
-      "ms": 3358
+      "ms": 6250
     },
     {
       "title": "来源 · github 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3044
+      "ms": 3159
     },
     {
       "title": "来源 · file 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3098
+      "ms": 2744
     },
     {
       "title": "来源 · issue 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3082
+      "ms": 2750
     },
     {
       "title": "来源 · pull 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 2614
+      "ms": 3164
     },
     {
       "title": "来源 · wechat 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3548
+      "ms": 3719
     },
     {
       "title": "来源 · zhihu 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3081
+      "ms": 3178
     },
     {
       "title": "来源 · article 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3107
+      "ms": 3185
     },
     {
       "title": "来源 · question 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3091
+      "ms": 3218
     },
     {
       "title": "来源 · xhsShort 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3598
+      "ms": 3690
     },
     {
       "title": "来源 · douyin 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3599
+      "ms": 3698
     },
     {
       "title": "来源 · dyShort 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3600
+      "ms": 3708
     },
     {
       "title": "来源 · dyVideo 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3543
+      "ms": 3932
     },
     {
       "title": "来源 · bShort 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3098
+      "ms": 3112
     },
     {
       "title": "来源 · youtube 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3073
+      "ms": 3093
     },
     {
       "title": "来源 · inline 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3566
+      "ms": 4706
     },
     {
       "title": "来源 · rotated 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3585
+      "ms": 3753
+    },
+    {
+      "title": "来源 · redAlbum 仅预览目标内容，核对图数和引用边界",
+      "ok": true,
+      "ms": 3896
     },
     {
       "title": "来源 · reddit 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3076
+      "ms": 3135
     },
     {
       "title": "来源 · weibo 仅预览目标内容，核对图数和引用边界",
       "ok": true,
-      "ms": 3057
+      "ms": 3290
     },
     {
       "title": "GitHub · 网页不完整时只查询官方公开接口",
       "ok": true,
-      "ms": 5578
+      "ms": 5604
     },
     {
       "title": "短链与原文 · 按已核对的最终链接合并，保存草稿不会重复读取或上传",
       "ok": true,
-      "ms": 6439
+      "ms": 6513
     },
     {
       "title": "Reddit · 只在主动开启后选取前三条可见评论",
       "ok": true,
-      "ms": 5503
+      "ms": 5769
     },
     {
       "title": "分享文案 · 小红书保留打开参数，传给模型的文档隐藏临时参数",
       "ok": true,
-      "ms": 7199
+      "ms": 7506
+    },
+    {
+      "title": "抖音大图集 · 120 个背景和前景节点只下载 60 个文件，解压后逐字节核对顺序",
+      "ok": true,
+      "ms": 4075
+    },
+    {
+      "title": "TGX 解析 · 外部开关先披露网址和接收方，取消和默认提示不触发访问",
+      "ok": true,
+      "ms": 1828
+    },
+    {
+      "title": "图集并发 · 60 和 17 张图按来源隔离，重读和取消互不影响",
+      "ok": true,
+      "ms": 3412
+    },
+    {
+      "title": "TGX 解析 · 只提交规范化公开 X 网址，不发送查询参数、问题、作者简介或 CDN 地址",
+      "ok": true,
+      "ms": 3663
+    },
+    {
+      "title": "TGX 解析 · 视频按版本处理，图文版只附静态封面和提示",
+      "ok": true,
+      "ms": 6167
+    },
+    {
+      "title": "TGX 解析 · wrong 外部异常不能回退到个人账号或自动提交",
+      "ok": true,
+      "ms": 2660
+    },
+    {
+      "title": "TGX 解析 · missing 外部异常不能回退到个人账号或自动提交",
+      "ok": true,
+      "ms": 1621
+    },
+    {
+      "title": "TGX 解析 · 切换时不重放原有提问，旧结果失效，重新读取才走本机",
+      "ok": true,
+      "ms": 5507
+    },
+    {
+      "title": "TGX 解析 · 原站需要登录时仍然只访问本机，绝不自动改用第三方",
+      "ok": true,
+      "ms": 1242
+    },
+    {
+      "title": "TGX 解析 · 切换方式时清理本次外部文件和衍生图，保留其他来源",
+      "ok": true,
+      "ms": 3756
+    },
+    {
+      "title": "TGX 解析 · 正在等待外部结果时切回本机，停止旧请求并关闭专属临时标签",
+      "ok": true,
+      "ms": 2941
     },
     {
       "title": "保护 · gap 访问异常、跳站或缺图均不自动提交",
       "ok": true,
-      "ms": 4085
+      "ms": 4149
+    },
+    {
+      "title": "保护 · dyPartial 访问异常、跳站或缺图均不自动提交",
+      "ok": true,
+      "ms": 4188
+    },
+    {
+      "title": "保护 · dyMixed 访问异常、跳站或缺图均不自动提交",
+      "ok": true,
+      "ms": 2622
     },
     {
       "title": "保护 · blocked 访问异常、跳站或缺图均不自动提交",
       "ok": true,
-      "ms": 1122
+      "ms": 1531
     },
     {
       "title": "保护 · expired 访问异常、跳站或缺图均不自动提交",
       "ok": true,
-      "ms": 2593
+      "ms": 2911
     },
     {
       "title": "保护 · external 访问异常、跳站或缺图均不自动提交",
       "ok": true,
-      "ms": 1086
+      "ms": 1202
+    },
+    {
+      "title": "保护 · dySameCount 访问异常、跳站或缺图均不自动提交",
+      "ok": true,
+      "ms": 4152
+    },
+    {
+      "title": "保护 · dySurplus 访问异常、跳站或缺图均不自动提交",
+      "ok": true,
+      "ms": 4232
+    },
+    {
+      "title": "保护 · redEmpty 访问异常、跳站或缺图均不自动提交",
+      "ok": true,
+      "ms": 4200
+    },
+    {
+      "title": "保护 · redSummary 访问异常、跳站或缺图均不自动提交",
+      "ok": true,
+      "ms": 4130
     },
     {
       "title": "保护 · mismatch 访问异常、跳站或缺图均不自动提交",
       "ok": true,
-      "ms": 1078
+      "ms": 1132
     },
     {
       "title": "保护 · idConflict 访问异常、跳站或缺图均不自动提交",
       "ok": true,
-      "ms": 1089
+      "ms": 1220
     },
     {
       "title": "保护 · preview 访问异常、跳站或缺图均不自动提交",
       "ok": true,
-      "ms": 4084
+      "ms": 4406
     },
     {
       "title": "目标 · kimi 确认后交付原图和 Markdown，原问题保留且仅提交一次",
       "ok": true,
-      "ms": 6405
+      "ms": 6463
     },
     {
       "title": "目标 · kimi 无文件入口回退正文，核对编辑器原生输入",
       "ok": true,
-      "ms": 3055
+      "ms": 3233
     },
     {
       "title": "目标 · deepseek 确认后交付原图和 Markdown，原问题保留且仅提交一次",
       "ok": true,
-      "ms": 6449
+      "ms": 6542
     },
     {
       "title": "目标 · deepseek 无文件入口回退正文，核对编辑器原生输入",
       "ok": true,
-      "ms": 3079
+      "ms": 2670
     },
     {
       "title": "目标 · doubao 确认后交付原图和 Markdown，原问题保留且仅提交一次",
       "ok": true,
-      "ms": 6427
+      "ms": 6455
     },
     {
       "title": "目标 · doubao 无文件入口回退正文，核对编辑器原生输入",
       "ok": true,
-      "ms": 2559
+      "ms": 3034
     },
     {
       "title": "目标 · grok 确认后交付原图和 Markdown，原问题保留且仅提交一次",
       "ok": true,
-      "ms": 6395
+      "ms": 6406
     },
     {
       "title": "目标 · grok 无文件入口回退正文，核对编辑器原生输入",
       "ok": true,
-      "ms": 2575
+      "ms": 2644
     },
     {
       "title": "目标 · aistudio 确认后交付原图和 Markdown，原问题保留且仅提交一次",
       "ok": true,
-      "ms": 6393
+      "ms": 6785
     },
     {
       "title": "目标 · aistudio 无文件入口回退正文，核对编辑器原生输入",
       "ok": true,
-      "ms": 3466
+      "ms": 3034
     },
     {
       "title": "目标 · claude 确认后交付原图和 Markdown，原问题保留且仅提交一次",
       "ok": true,
-      "ms": 6430
+      "ms": 6811
     },
     {
       "title": "目标 · claude 无文件入口回退正文，核对编辑器原生输入",
       "ok": true,
-      "ms": 3050
+      "ms": 3271
     },
     {
       "title": "无法唯一定位发送按钮时仅允许加入草稿",
       "ok": true,
-      "ms": 4339
+      "ms": 4423
     },
     {
       "title": "撤销平台权限时正在运行的内容脚本退出，不再响应输入",
       "ok": true,
-      "ms": 906
+      "ms": 966
     },
     {
       "title": "站内跳转 · 离开聊天进入反馈或登录表单后不再识别草稿",
       "ok": true,
-      "ms": 1902
+      "ms": 1904
     },
     {
       "title": "ZIP · chatgpt 预览、下载、实际交付逐字节一致且仅占一个附件",
       "ok": true,
-      "ms": 6048
+      "ms": 6207
     },
     {
       "title": "ZIP · gemini 预览、下载、实际交付逐字节一致且仅占一个附件",
       "ok": true,
-      "ms": 6023
+      "ms": 6113
     },
     {
       "title": "ZIP · Gemini 仅压缩包入口按平台限制排除视频与音频",
       "ok": true,
-      "ms": 4725
+      "ms": 5150
     },
     {
       "title": "ZIP · 不支持时明确选择 Markdown，已拒收的文件不能静默重发",
       "ok": true,
-      "ms": 6676
+      "ms": 6803
     },
     {
       "title": "ZIP · 仅当前提问切换，设置页按平台独立保存",
       "ok": true,
-      "ms": 5091
+      "ms": 5209
     },
     {
       "title": "暂存 · 不同页面的正文、选区和图片只在按序勾选后进入 ZIP",
       "ok": true,
-      "ms": 3090
+      "ms": 3509
     },
     {
       "title": "暂存 · 选择界面中粘贴链接不会开始读取或自动发送",
       "ok": true,
-      "ms": 5182
+      "ms": 5344
     },
     {
       "title": "暂存 · 打开已有草稿后网页重建界面，无需新增第二项或编辑即可选取",
       "ok": true,
-      "ms": 1701
+      "ms": 1672
     },
     {
       "title": "暂存 · 移除或过期必须撤销预览，未点击的提问链接不被读取",
       "ok": true,
-      "ms": 1138
+      "ms": 1541
     },
     {
       "title": "暂存 · 从管理页添加本地图片与已识别链接一起预览、取消和清空",
       "ok": true,
-      "ms": 3214
+      "ms": 3419
     }
   ],
   "fullLayout": [
@@ -1529,6 +1739,76 @@
     },
     {
       "scheme": "light",
+      "state": "source-consent",
+      "width": 320,
+      "height": 650,
+      "issue": []
+    },
+    {
+      "scheme": "light",
+      "state": "source-consent",
+      "width": 360,
+      "height": 740,
+      "issue": []
+    },
+    {
+      "scheme": "light",
+      "state": "source-consent",
+      "width": 390,
+      "height": 850,
+      "issue": []
+    },
+    {
+      "scheme": "light",
+      "state": "source-consent",
+      "width": 540,
+      "height": 720,
+      "issue": []
+    },
+    {
+      "scheme": "light",
+      "state": "source-consent",
+      "width": 620,
+      "height": 750,
+      "issue": []
+    },
+    {
+      "scheme": "light",
+      "state": "source-consent",
+      "width": 768,
+      "height": 680,
+      "issue": []
+    },
+    {
+      "scheme": "light",
+      "state": "source-consent",
+      "width": 1024,
+      "height": 768,
+      "issue": []
+    },
+    {
+      "scheme": "light",
+      "state": "source-consent",
+      "width": 1280,
+      "height": 800,
+      "issue": []
+    },
+    {
+      "scheme": "light",
+      "state": "source-consent",
+      "width": 1440,
+      "height": 900,
+      "issue": []
+    },
+    {
+      "scheme": "light",
+      "state": "source-consent",
+      "width": 1170,
+      "height": 440,
+      "issue": []
+    },
+    {
+      "scheme": "light",
       "state": "source-result",
       "width": 320,
       "height": 650,
@@ -2783,6 +3063,76 @@
     {
       "scheme": "dark",
       "state": "source",
+      "width": 1170,
+      "height": 440,
+      "issue": []
+    },
+    {
+      "scheme": "dark",
+      "state": "source-consent",
+      "width": 320,
+      "height": 650,
+      "issue": []
+    },
+    {
+      "scheme": "dark",
+      "state": "source-consent",
+      "width": 360,
+      "height": 740,
+      "issue": []
+    },
+    {
+      "scheme": "dark",
+      "state": "source-consent",
+      "width": 390,
+      "height": 850,
+      "issue": []
+    },
+    {
+      "scheme": "dark",
+      "state": "source-consent",
+      "width": 540,
+      "height": 720,
+      "issue": []
+    },
+    {
+      "scheme": "dark",
+      "state": "source-consent",
+      "width": 620,
+      "height": 750,
+      "issue": []
+    },
+    {
+      "scheme": "dark",
+      "state": "source-consent",
+      "width": 768,
+      "height": 680,
+      "issue": []
+    },
+    {
+      "scheme": "dark",
+      "state": "source-consent",
+      "width": 1024,
+      "height": 768,
+      "issue": []
+    },
+    {
+      "scheme": "dark",
+      "state": "source-consent",
+      "width": 1280,
+      "height": 800,
+      "issue": []
+    },
+    {
+      "scheme": "dark",
+      "state": "source-consent",
+      "width": 1440,
+      "height": 900,
+      "issue": []
+    },
+    {
+      "scheme": "dark",
+      "state": "source-consent",
       "width": 1170,
       "height": 440,
       "issue": []
@@ -4051,6 +4401,76 @@
     },
     {
       "scheme": "light",
+      "state": "source-consent",
+      "width": 320,
+      "height": 650,
+      "issue": []
+    },
+    {
+      "scheme": "light",
+      "state": "source-consent",
+      "width": 360,
+      "height": 740,
+      "issue": []
+    },
+    {
+      "scheme": "light",
+      "state": "source-consent",
+      "width": 390,
+      "height": 850,
+      "issue": []
+    },
+    {
+      "scheme": "light",
+      "state": "source-consent",
+      "width": 540,
+      "height": 720,
+      "issue": []
+    },
+    {
+      "scheme": "light",
+      "state": "source-consent",
+      "width": 620,
+      "height": 750,
+      "issue": []
+    },
+    {
+      "scheme": "light",
+      "state": "source-consent",
+      "width": 768,
+      "height": 680,
+      "issue": []
+    },
+    {
+      "scheme": "light",
+      "state": "source-consent",
+      "width": 1024,
+      "height": 768,
+      "issue": []
+    },
+    {
+      "scheme": "light",
+      "state": "source-consent",
+      "width": 1280,
+      "height": 800,
+      "issue": []
+    },
+    {
+      "scheme": "light",
+      "state": "source-consent",
+      "width": 1440,
+      "height": 900,
+      "issue": []
+    },
+    {
+      "scheme": "light",
+      "state": "source-consent",
+      "width": 1170,
+      "height": 440,
+      "issue": []
+    },
+    {
+      "scheme": "light",
       "state": "source-result",
       "width": 320,
       "height": 650,
@@ -5305,6 +5725,76 @@
     {
       "scheme": "dark",
       "state": "source",
+      "width": 1170,
+      "height": 440,
+      "issue": []
+    },
+    {
+      "scheme": "dark",
+      "state": "source-consent",
+      "width": 320,
+      "height": 650,
+      "issue": []
+    },
+    {
+      "scheme": "dark",
+      "state": "source-consent",
+      "width": 360,
+      "height": 740,
+      "issue": []
+    },
+    {
+      "scheme": "dark",
+      "state": "source-consent",
+      "width": 390,
+      "height": 850,
+      "issue": []
+    },
+    {
+      "scheme": "dark",
+      "state": "source-consent",
+      "width": 540,
+      "height": 720,
+      "issue": []
+    },
+    {
+      "scheme": "dark",
+      "state": "source-consent",
+      "width": 620,
+      "height": 750,
+      "issue": []
+    },
+    {
+      "scheme": "dark",
+      "state": "source-consent",
+      "width": 768,
+      "height": 680,
+      "issue": []
+    },
+    {
+      "scheme": "dark",
+      "state": "source-consent",
+      "width": 1024,
+      "height": 768,
+      "issue": []
+    },
+    {
+      "scheme": "dark",
+      "state": "source-consent",
+      "width": 1280,
+      "height": 800,
+      "issue": []
+    },
+    {
+      "scheme": "dark",
+      "state": "source-consent",
+      "width": 1440,
+      "height": 900,
+      "issue": []
+    },
+    {
+      "scheme": "dark",
+      "state": "source-consent",
       "width": 1170,
       "height": 440,
       "issue": []

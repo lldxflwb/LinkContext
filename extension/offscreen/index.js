@@ -96,7 +96,7 @@
   }
   async function save(blob, ctx, format) {
     let ref = uuid(), { job, owner, tab } = ctx;
-    return await run(!0, (s) => s.put({ ref, job, owner, tab, blob, expires: Date.now() + limits.ttl })), { fileRef: ref, format, mime: blob.type, bytes: blob.size };
+    return await run(!0, (s) => s.put({ ref, job, owner, tab, blob, xResolver: ctx.source === "x" ? ctx.xResolver : void 0, expires: Date.now() + limits.ttl })), { fileRef: ref, format, mime: blob.type, bytes: blob.size };
   }
   async function load(ref, ctx) {
     let row = await run(!1, (s) => s.get(ref));
@@ -108,14 +108,14 @@
   // src/offscreen/index.js
   var jobs = /* @__PURE__ */ new Map();
   async function handle(msg) {
-    let { op, job, ref, owner, tab } = msg;
+    let { op, job, ref, owner, tab, source, xResolver } = msg;
     if (op === "cancel") {
       jobs.get(job)?.abort();
       return;
     }
     let ctrl = new AbortController();
     jobs.set(job, ctrl);
-    let signal = AbortSignal.any([ctrl.signal, AbortSignal.timeout(4e4)]), ctx = { job, owner, tab };
+    let signal = AbortSignal.any([ctrl.signal, AbortSignal.timeout(4e4)]), ctx = { job, owner, tab, source, xResolver };
     try {
       let blob = await load(ref, ctx);
       if (op === "thumbnail") return await thumbnail(blob);

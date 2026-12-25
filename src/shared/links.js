@@ -48,6 +48,12 @@ export function scanLinks(text, anchors=[], prefs, rules=sources) {
       const tail=separated.slice(m.index+value.length,m.index+4096)
       if (/^[\u4e00-\u9fff]/.test(tail)) value+=tail.match(/^[\w\u4e00-\u9fff./%~+#-]*/)[0]
     }
+    // Chrome copies search URLs with decoded CJK text. Retain only the
+    // selected work ID, never the search phrase, in the source request.
+    if (/^(?:https?:\/\/)?(?:www\.)?douyin\.com\/search\/[^?#]*$/i.test(value)) {
+      const tail=separated.slice(m.index,m.index+4096).match(/^[^\s<>"'，。！？；：‘’“”（）【】《》]+/u)?.[0]
+      if (tail && /[?&]modal_id=\d{5,32}\b/.test(tail)) value=tail
+    }
     entries.push({index:m.index,url:value.replace(/[.,!?:;\]}）)]+$/u,''),end:m.index+value.length})
   }
   const result=[],byKey=new Map()

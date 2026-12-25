@@ -25,6 +25,7 @@ export function preferences(raw) {
     global: mode(raw?.global),
     trigger: timing(raw?.trigger),
     presentation: raw?.presentation==='inline' ? 'inline' : 'markdown',
+    xResolver: raw?.xResolver==='tgx'?'tgx':'local',
     redditComments: raw?.redditComments===true,
     fallbackInline: raw?.fallbackInline!==false,
     enabled: Object.fromEntries([...sources,...targets].map(r=>[r.id, active(raw,r.id)])),

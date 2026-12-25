@@ -426,6 +426,21 @@ h4{
 .formatOption:has(:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
 .formatOption:has(:checked){color:var(--ink);font-weight:620;box-shadow:var(--shadow-seg);background:var(--surface)}
 .formatOption:has(:checked) svg{color:var(--accent)}
+.resolver{padding:14px 18px;border-top:1px solid var(--line)}
+.resolver button.formatOption{border:0;background:transparent}
+.resolver button.formatOption[aria-pressed=true]{
+  color:var(--ink);background:var(--surface);font-weight:620;box-shadow:var(--shadow-seg)
+}
+.resolver button.formatOption[aria-pressed=true] svg{color:var(--accent)}
+.resolver button.formatOption:hover{color:var(--accent)}
+.resolverDetails{margin-top:12px;padding:14px;border-radius:10px;background:var(--surface-sub)}
+.resolverDetails .sub:not(:empty){margin-top:6px}
+.resolverActions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.resolverActions a{font-size:12px;color:var(--ink-2);display:flex;align-items:center;gap:4px}
+.resolverActions a:last-of-type{margin-right:auto}
+.resolverActions a:hover{color:var(--accent)}
+.resolverActions .resolverButtons{display:flex;gap:8px}
+.albumExport{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:12px 0}
 
 /* Rule Cards (Sources & Platforms) */
 .ruleCard{
@@ -434,6 +449,7 @@ h4{
   border-radius:12px;
   box-shadow:var(--shadow-card);
   margin-bottom:14px;
+  scroll-margin-top:68px;
   overflow:hidden;
   transition:border-color .15s ease;
 }
@@ -795,6 +811,8 @@ input::placeholder{color:var(--ink-3);font-size:12.5px}
   gap:8px;
   margin-top:5px;
 }
+.variantRow .mini{font-variant-numeric:tabular-nums}
+.variantRow .fileSize{white-space:nowrap}
 .note,.warn{
   display:flex;
   align-items:flex-start;
@@ -912,6 +930,8 @@ footer{
 @media(max-width:680px){
   .formatSettings{padding:14px}
   .formatTop{flex-direction:column;align-items:stretch;gap:10px}
+  .resolver{padding:12px 14px}
+  .resolver .formatOption{flex:1}
   .formatOption{flex:1;padding:6px 3px}
   .bar{padding:0 16px}
   main{padding:20px 14px 40px}
@@ -937,6 +957,8 @@ footer{
   td{word-break:break-word}
 }
 @media(max-width:440px){
+  .resolverActions .resolverButtons{width:100%}
+  .resolverButtons .primary{flex:1}
   .formatOption{font-size:12px}
   .mediaGrid{grid-template-columns:1fr}
   .file img{width:96px;height:68px}

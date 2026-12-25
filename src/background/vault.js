@@ -26,18 +26,20 @@ async function run(writable, op) {
 export async function save(blob,ctx,format) {
   const ref=uuid()
   const {job,owner,tab}=ctx
-  await run(true, s=>s.put({ref,job,owner,tab,blob,expires:Date.now()+limits.ttl}))
+  await run(true, s=>s.put({ref,job,owner,tab,blob,xResolver:ctx.source==='x'?ctx.xResolver:undefined,expires:Date.now()+limits.ttl}))
   return {fileRef:ref,format,mime:blob.type,bytes:blob.size}
 }
 // A completed read survives service-worker sleep. This receipt contains no
 // draft text, post URL or instruction to replay an action.
-export function receipt({job,owner,tab,source,savedId,redditComments}) {
-  return run(true,s=>s.add({ref:job,job,owner,tab,source,savedId,comments:source==='reddit' && !!redditComments,expires:Date.now()+limits.ttl}))
+export function receipt({job,owner,tab,source,savedId,redditComments,xResolver}) {
+  return run(true,s=>s.add({ref:job,job,owner,tab,source,savedId,xResolver:source==='x'?xResolver:undefined,
+    comments:source==='reddit' && !!redditComments,expires:Date.now()+limits.ttl}))
 }
 export async function isLive(job,ctx,prefs) {
   const r=await run(false,s=>s.get(job.id))
   return r && r.job===job.id && r.owner===ctx.owner && r.tab===ctx.tab && r.source===job.source && r.savedId===job.savedId &&
-    (r.source!=='reddit' || r.comments===prefs.redditComments) && r.expires>Date.now()
+    (r.source!=='reddit' || r.comments===prefs.redditComments) &&
+    (r.source!=='x' || (r.xResolver||'local')===prefs.xResolver) && r.expires>Date.now()
 }
 export async function load(ref,ctx) {
   const row=await run(false, s=>s.get(ref))
@@ -55,6 +57,19 @@ export async function cleanup(key,value,owner) {
         if (!owner || c.value.owner===owner) c.delete()
         c.continue()
       }
+    }
+  })
+}
+// Release the old resolver's files and receipts without removing another
+// source's open gallery or an independent shelf item.
+export function cleanupResolver(resolver) {
+  return run(true,s=>{
+    const req=s.openCursor()
+    req.onsuccess=()=>{
+      const cursor=req.result
+      if (!cursor) return
+      if (cursor.value.xResolver===resolver) cursor.delete()
+      cursor.continue()
     }
   })
 }

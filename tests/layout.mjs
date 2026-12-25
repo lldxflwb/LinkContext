@@ -8,6 +8,9 @@ const store=process.argv[2]==='store'
 const h=await harness({store})
 let scheme
 async function check(page,state) {
+  // A stationary pointer can end up over a different control on resize.
+  // Measure resting layouts consistently and test thumbnail hover separately.
+  await page.mouse.move(0,0)
   for(const [width,height] of viewports) {
     await page.setViewportSize({width,height})
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))))
@@ -33,10 +36,27 @@ async function check(page,state) {
         if (!el.getClientRects().length) continue
         const r=el.getBoundingClientRect()
         if (r.left<rect.left-1 || r.right>rect.right+1) out.push('控件越界 '+(el.ariaLabel || el.textContent).slice(0,30))
-        if (el.matches('.compactHint,button,.mediaNote,.fileName') && el.scrollWidth>el.clientWidth+1) out.push('控件内容截断 '+el.textContent.slice(0,30))
+        if (el.matches('.compactHint,button,.mediaNote,.fileName') && el.scrollWidth>el.clientWidth+1) out.push('控件内容截断 '+(el.ariaLabel || el.textContent).slice(0,30))
       }
       return [...new Set(out)]
     },{state,scheme})
+    if (state==='multi' && width===1440) {
+      const thumb=page.locator('linkcontext-preview .thumb').first()
+      const before=await thumb.boundingBox()
+      await thumb.hover()
+      const inside=await thumb.evaluate(async el=>{
+        const image=el.querySelector('img')
+        await Promise.all(image.getAnimations().map(a=>a.finished))
+        const box=el.getBoundingClientRect(),mark=el.querySelector('.check').getBoundingClientRect()
+        return el.matches(':hover') && getComputedStyle(el).overflow==='hidden' &&
+          mark.width>0 && mark.height>0 && mark.left>=box.left && mark.right<=box.right &&
+          mark.top>=box.top && mark.bottom<=box.bottom
+      })
+      const after=await thumb.boundingBox()
+      if (!inside || before.width!==after.width || before.height!==after.height) issue.push('悬停时缩略图尺寸改变或选中标志被裁切')
+      await page.mouse.move(0,0)
+      await thumb.locator('img').evaluate(async el=>Promise.all(el.getAnimations().map(a=>a.finished)))
+    }
     if (issue.length) {
       console.log('FAIL',scheme,state,width,height,issue)
       await page.screenshot({path:'.work/layout-'+scheme+'-'+state+'-'+width+'.png',animations:'disabled'})
@@ -51,6 +71,9 @@ async function exercise() {
   await page.goto(h.optionsURL)
   await page.getByText('测试获取规则').waitFor()
   await check(page,'source')
+  await page.getByRole('button',{name:'外部服务',exact:true}).click()
+  await check(page,'source-consent')
+  await page.getByRole('button',{name:'取消',exact:true}).click()
   await page.getByLabel('测试帖子链接').fill(link('multi'))
   await page.getByRole('button',{name:'读取并预览'}).click()
   await page.getByText('清除测试资料').waitFor({timeout:15000})

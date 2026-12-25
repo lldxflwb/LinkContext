@@ -8,11 +8,11 @@ async function ensure() {
   }).finally(()=>{ creating=null })
   return creating
 }
-export async function localMedia(op,ref,{job,owner,tab,signal}) {
+export async function localMedia(op,ref,{job,owner,tab,signal,source,xResolver}) {
   check(signal)
   await ensure()
   check(signal)
-  const send=operation=>chrome.runtime.sendMessage({channel:'linkcontext-local-media',op:operation,ref,job,owner,tab})
+  const send=operation=>chrome.runtime.sendMessage({channel:'linkcontext-local-media',op:operation,ref,job,owner,tab,source,xResolver})
   const onAbort=()=>send('cancel').catch(()=>{})
   signal.addEventListener('abort',onAbort,{once:true})
   try {

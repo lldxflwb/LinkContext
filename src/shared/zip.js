@@ -25,10 +25,15 @@ export function zipSize(entries) {
   return 22+entries.reduce((sum,e)=>sum+76+2*utf8.encode(e.name).length+e.bytes,0)
 }
 
-export async function localZip(spec,read,signal,progress) {
+// Chat delivery and an explicit offline album export have different limits.
+// Raising the local export limit never enlarges an AI platform's allowance.
+export const localZip=(spec,read,signal,progress)=>writeZip(spec,read,signal,progress,40)
+export const albumZip=(spec,read,signal,progress)=>writeZip(spec,read,signal,progress,101)
+
+async function writeZip(spec,read,signal,progress,limit) {
   const {members,name}=spec
   if (spec.mime!==zipMime || !/^context(?:-\d+)?\.zip$/.test(name) ||
-      !Array.isArray(members) || members.length<1 || members.length>40 ||
+      !Array.isArray(members) || members.length<1 || members.length>limit ||
       !Number.isSafeInteger(spec.maxBytes) || !Number.isSafeInteger(spec.maxEntries) ||
       members[0]?.name!=='context.md' || members[0].format!=='markdown' || members[0].mime!=='text/markdown' ||
       members.some(e=>!e || typeof e.name!=='string') ||

@@ -83,10 +83,20 @@ async function assetOf(site,raw,index,ctx,budget) {
     if (video || blob.type==='image/avif') blob=await stillPoster(blob)
     if (blob.size>Math.min(limits.image,budget.remaining)) throw Error('文件超过本机处理上限')
     check(ctx.signal)
-    asset.thumbnail=await imageThumbnail(blob)
+    const dimensions={}
+    const thumbnail=await imageThumbnail(blob,dimensions)
+    if (['douyin','xhs'].includes(site.id) && Math.min(dimensions.width,dimensions.height)<=4) {
+      throw Error('该位置仅返回占位图片')
+    }
     check(ctx.signal)
-    asset.variants.push(await save(blob,ctx,video?'cover':'original'))
+    // Other images in this batch may have completed during decode. Reserve
+    // synchronously so parallel reads cannot exceed the shared byte limit.
+    if (blob.size>budget.remaining) throw Error('图片合计超过本机处理上限')
     budget.remaining-=blob.size
+    try {
+      asset.variants.push(await save(blob,ctx,video?'cover':'original'))
+    } catch (e) { budget.remaining+=blob.size; throw e }
+    Object.assign(asset,{thumbnail,...dimensions})
   } catch (e) {
     check(ctx.signal)
     if (video) asset.posterUnavailable=true
@@ -110,10 +120,20 @@ async function extract(site,url,signal,ctx) {
     quotes:data.quotes,assets:[],warnings:[...new Set(data.warnings)]}
   if (data.canonical && data.canonical!==ref.url && site.normalize(data.canonical)) item.canonical=data.canonical
   const budget={remaining:limits.total}
-  for (const [index,raw] of data.media.entries()) {
+  const album=['xhs','douyin'].includes(site.id)
+  const batch=album?3:1
+  if (album && data.expected) item.expectedImages=data.expected
+  for (let i=0;i<data.media.length;i+=batch) {
     check(signal)
-    ctx.progress('正在核对媒体 '+(index+1)+' / '+data.media.length)
-    item.assets.push(await assetOf(site,raw,index,ctx,budget))
+    const group=data.media.slice(i,i+batch)
+    ctx.progress('正在核对媒体 '+(i+1)+(group.length>1?'–'+(i+group.length):'')+' / '+data.media.length)
+    // Wait for all outstanding saves before cancelling and purging the job.
+    const result=await Promise.allSettled(group.map((raw,j)=>assetOf(site,raw,i+j,ctx,budget)))
+    check(signal)
+    for (const row of result) {
+      if (row.status==='rejected') throw row.reason
+      item.assets.push(row.value)
+    }
   }
   if (!(item.text||item.assets.length||item.title)) throw Error('未取得可供附加的资料')
   return item

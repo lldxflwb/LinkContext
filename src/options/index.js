@@ -1,9 +1,10 @@
 import {sources,targets,preferences,getSettings,effective} from '../shared/registry.js'
 import {el,row,btn,icon,external,select,ruleIcons} from '../shared/view.js'
 import {rpc,failure,uuid,size,limits} from '../shared/util.js'
-import {download} from '../shared/parts.js'
-import {filename,forms} from '../shared/plan.js'
+import {download,downloadAlbum} from '../shared/parts.js'
+import {filename,forms,albumPlan} from '../shared/plan.js'
 import {sharedLink} from '../shared/links.js'
+import {sourceOrigins,tgxOrigins} from '../sources/x-rule.js'
 import {durationLabel} from '../shared/video-note.js'
 
 const body=document.querySelector('#body')
@@ -85,6 +86,8 @@ async function save() {
 }
 function clearTest(state) {
   clearTimeout(state.expiry)
+  state.exporting?.abort()
+  state.exporting=null
   if (state.job) rpc('cancel',{job:state.job}).catch(()=>{})
   state.job=null
   state.reading=false
@@ -120,7 +123,7 @@ function header(r,extra,granted) {
   const status=enabled && !granted?null:el('span','chip'+(enabled?'':' off'),enabled?'已启用':'已停用')
   return row('ruleHead',row('ruleIdentity',ruleLogo(r),text),row('ruleRight',extra,status,toggle))
 }
-function details(r) {
+function details(r,origins=r.origins) {
   const box=el('details','ruleDetails')
   box.append(el('summary','',r.id==='x'?'查看站点权限与用途':'查看'+r.name+'站点权限与用途'))
   const meta=row('ruleMeta',
@@ -130,7 +133,7 @@ function details(r) {
   )
   const table=el('table')
   const purpose=sources.includes(r)?'读取匹配的来源资料':'匹配当前页面的提问框和附件控件'
-  for (const origin of r.origins) {
+  for (const origin of origins) {
     const tr=el('tr')
     const host=new URL(origin).hostname
     tr.append(el('td','',host),el('td','',r.purposes?.[host]||purpose))
@@ -139,22 +142,87 @@ function details(r) {
   box.append(meta,table)
   return box
 }
+function resolverPicker(r,enabled) {
+  const remote=prefs.xResolver==='tgx'
+  const section=row('resolver')
+  const copy=row('formatCopy',el('strong','fieldTitle','X 解析方式'),sub(remote?
+    '将公开帖子网址交给 TGX.one 解析，图片从 X 的媒体服务器获取。':
+    '用当前 Chrome 打开原帖。直接读取 X 的图片和封面也属于本机解析。'))
+  const details=row('resolverDetails')
+  details.hidden=true
+  const choice=row('formatChoice')
+  choice.setAttribute('role','group')
+  choice.setAttribute('aria-label','X 解析方式')
+  const home=btn('本机解析',async()=>{
+    details.hidden=true
+    cloud.setAttribute('aria-expanded','false')
+    if (!remote) return
+    prefs.xResolver='local'
+    await save()
+    await chrome.permissions.remove({origins:tgxOrigins})
+  },'formatOption')
+  const cloud=btn('外部服务',()=>{
+    details.hidden=!details.hidden
+    cloud.setAttribute('aria-expanded',String(!details.hidden))
+  },'formatOption')
+  home.prepend(icon('display',15))
+  cloud.prepend(icon('link',15))
+  home.setAttribute('aria-pressed',String(!remote))
+  cloud.setAttribute('aria-pressed',String(remote))
+  cloud.setAttribute('aria-expanded','false')
+  cloud.setAttribute('aria-controls','tgx-details')
+  cloud.disabled=!enabled
+  choice.append(home,cloud)
+  details.id='tgx-details'
+  const notice=el('p','sub','每次读取 X 帖子时，TGX.one 会收到去掉分享参数的帖子网址。先读后确认和自动模式也会按设定时机访问该服务。请只使用公开链接。')
+  const privacy=el('p','sub','提问、附件和 X 登录信息不会转交给 TGX.one。小红书、抖音等其他来源仍在本机解析。')
+  if (!import.meta.store) privacy.append(' 视频由 media.tgx.one 提供。')
+  const actions=row('resolverActions',external('https://tgx.one/privacy-policy','隐私政策'),external('https://tgx.one/terms-of-service','服务条款'))
+  const status=el('p','sub')
+  status.setAttribute('role','status')
+  if (!remote) {
+    const confirm=btn('同意并启用 TGX.one',async()=>{
+      confirm.disabled=true
+      try {
+        const ok=await chrome.permissions.request({origins:sourceOrigins(r,{xResolver:'tgx'})})
+        if (!ok) {status.textContent='未授权，仍使用本机解析。';return}
+        if (!section.isConnected || details.hidden || !prefs.enabled.x) return
+        prefs.xResolver='tgx'
+        await save()
+      } catch {
+        status.textContent='没有启用外部服务，请检查站点权限。'
+      } finally {confirm.disabled=false}
+    },'primary')
+    actions.append(row('resolverButtons',btn('取消',()=>{
+      details.hidden=true
+      cloud.setAttribute('aria-expanded','false')
+      cloud.focus()
+    },'subtleBtn'),confirm))
+  }
+  details.append(el('strong','fieldTitle','发送给 TGX.one 的内容'),notice,privacy,actions,status)
+  section.append(row('formatTop',copy,choice),details)
+  return section
+}
 async function sourceCard(r) {
-  const granted=await chrome.permissions.contains({origins:r.origins})
+  const origins=sourceOrigins(r,prefs)
+  const granted=await chrome.permissions.contains({origins})
+  const remote=r.id==='x' && prefs.xResolver==='tgx'
   const enabled=prefs.enabled[r.id]
   const grant=btn(granted?'移除授权':'授权读取',async()=>{
     if (granted) await chrome.permissions.remove({origins:r.origins})
-    else await chrome.permissions.request({origins:r.origins})
+    else await chrome.permissions.request({origins})
     render()
   },granted?'subtleBtn':'primary')
   grant.disabled=!enabled && !granted
   const authPill=el('span','authPill'+(granted?' ok':''),granted?'已授权':'待授权')
-  const note=granted?(r.description||'已允许读取此来源'):'授权后可通过当前浏览器读取此来源'
+  const note=remote?'仅使用 TGX.one 解析 X 链接。服务不可用时暂停。':
+    granted?(r.description||'已允许读取此来源'):'授权后可通过当前浏览器读取此来源'
   const card=row('ruleCard'+(enabled?'':' is-off'),header(r,authPill,granted))
+  if (r.id==='x') card.append(resolverPicker(r,enabled))
   card.append(row('permStrip',el('span','sub',note),grant))
   const field=el('input')
   const result=el('div','result')
-  const state={id:r.id,result,job:null,reading:false,label:granted?'读取并预览':'授权并读取'}
+  const state={id:r.id,xResolver:prefs.xResolver,result,job:null,reading:false,label:granted?'读取并预览':'授权并读取'}
   field.type='text'
   field.placeholder=r.placeholder||'粘贴链接'
   field.setAttribute('aria-label',r.inputLabel||'测试 '+r.name+' 链接')
@@ -166,7 +234,7 @@ async function sourceCard(r) {
     const ref=sharedLink(field.value.trim(),r)
     if (!ref) {result.replaceChildren(warning('请粘贴一条完整的来源链接或分享文案'+(r.sampleUrl?'，例如 '+r.sampleUrl:'')));return}
     if (!granted) {
-      const ok=await chrome.permissions.request({origins:r.origins})
+      const ok=await chrome.permissions.request({origins})
       if (!ok) {result.replaceChildren(warning('未授权，未访问来源。'));return}
       if (sessions.get(r.id)!==state || sharedLink(field.value.trim(),r)?.url!==ref.url) return
       await render()
@@ -193,7 +261,7 @@ async function sourceCard(r) {
   }
   card.append(
     row('test',row('testHead',el('h4','',r.id==='x'?'测试获取规则':'测试'+r.name),fill),row('line',field,check),result),
-    row('ruleFoot',details(r))
+    row('ruleFoot',details(r,origins))
   )
   return {card:optionalCard(card,r,granted),state}
 }
@@ -205,14 +273,42 @@ async function readTest(ref,state) {
   button.textContent='取消读取'
   result.replaceChildren(sub('正在读取…'))
   try {
-    const {item,permission}=await rpc('read',{job:id,source:ref.source,url:ref.url,openUrl:ref.openUrl})
+    const {item,permission}=await rpc('read',{job:id,source:ref.source,url:ref.url,openUrl:ref.openUrl,xResolver:state.xResolver})
     if (state.job!==id) return
     if (permission) throw Error('请先授权再读取')
+    const images=item.assets.filter(a=>a.kind==='image')
+    const readCount=images.filter(a=>a.variants.length).length
+    const counts=images.length||item.expectedImages?'图片已读取 '+readCount+' / '+Math.max(item.expectedImages||0,images.length):''
+    const photoOnly=images.length>0 && images.length===item.assets.length
+    const photoBytes=images.reduce((sum,a)=>sum+(a.variants[0]?.bytes||0),0)
+    const metaInfo=[item.resolver==='tgx'?'TGX.one 解析':'',item.publishedAt,
+      !photoOnly && item.assets.length+' 项媒体',counts,photoOnly && photoBytes>0 && size(photoBytes),
+      (!photoOnly || item.quotes.length) && item.quotes.length+' 条引用']
     result.replaceChildren(
       row('resultHead',el('h3','',item.author || '读取完成'),external(item.canonical||item.url,'原文')),
-      sub([item.publishedAt,item.assets.length+' 项媒体',item.quotes.length+' 条引用'].filter(Boolean).join(' · ')),
+      sub(metaInfo.filter(Boolean).join(' · ')),
       el('p','resultText',[item.title,item.text].filter(Boolean).join('\n')||'（无正文）')
     )
+    const archive=albumPlan(item,id)
+    if (archive) {
+      const status=el('span','mini','正文和 '+images.length+' 张图片 · 仅下载到本机')
+      status.setAttribute('role','status')
+      const saveAll=btn('下载图文 ZIP',async()=>{
+        if (state.exporting) {state.exporting.abort();return}
+        const task=state.exporting=new AbortController()
+        saveAll.textContent='取消打包'
+        try {
+          await downloadAlbum(archive,task.signal,p=>{status.textContent='正在打包 '+Math.round(p*100)+'%'})
+          status.textContent='已交给浏览器下载 · '+images.length+' 张图片和 context.md'
+        } catch (e) {
+          status.textContent=task.signal.aborted?'已取消打包':failure(e)
+        } finally {
+          if (state.exporting===task) state.exporting=null
+          saveAll.textContent='下载图文 ZIP'
+        }
+      },'subtleBtn')
+      result.append(row('albumExport',saveAll,status))
+    }
     for (const quote of item.quotes) {
       const node=row('quoteBox',row('quoteHead',el('strong','',quote.author||'引用帖'),quote.url&&external(quote.url,'查看引用帖')),el('p','',quote.text))
       result.append(node)
@@ -228,6 +324,7 @@ async function readTest(ref,state) {
           group.append(img)
         }
         const meta=row('info',el('h4','','媒体 '+(i+1)))
+        if (asset.width && asset.height) meta.append(sub(asset.width+' × '+asset.height+' 像素'))
         if ((import.meta.store || asset.posterOnly) && asset.kind==='video') {
           const time=durationLabel(asset.duration)
           const label=asset.variants.length?'可附静态封面':asset.posterUnavailable?'封面读取失败，仅附提示':'没有可用封面，仅附提示'
@@ -242,7 +339,8 @@ async function readTest(ref,state) {
           const file={...v,job:id,name:filename(item,i,v,1)}
           const saveButton=btn('下载',()=>download(file).catch(e=>result.append(warning(failure(e)))),'link')
           saveButton.prepend(icon('download',13))
-          meta.append(row('variantRow',info(forms[v.format]+' · '+size(v.bytes)),saveButton))
+          const bytes=v.format==='original' && asset.width?el('span','mini fileSize',size(v.bytes)):info(forms[v.format]+' · '+size(v.bytes))
+          meta.append(row('variantRow',bytes,saveButton))
         }
         if (asset.problem) meta.append(warning(asset.problem))
         group.append(meta)

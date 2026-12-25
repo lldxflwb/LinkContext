@@ -134,6 +134,13 @@ export class Controller {
         if (entry) {entry.progress=msg.message;this.render()}
       }
       if (msg.type==='permission') this.entries.filter(e=>e.status==='permission' && !e.skip && e.opted).forEach(e=>this.read(e))
+      if (msg.type==='tgx-revoked' && this.prefs.xResolver==='tgx' && this.entries.some(e=>e.source==='x' && !e.skip)) {
+        this.interrupt('TGX.one 授权已撤销，已停止读取。')
+        if (!this.partial && !this.unknown) {
+          this.pauseX('TGX.one 授权已撤销，请重新授权或切回本机解析。')
+          this.render()
+        }
+      }
       if (msg.type==='revoked') {
         this.interrupt('站点权限已移除，已停止当前任务。')
         if (!this.partial && !this.unknown) {
@@ -151,13 +158,15 @@ export class Controller {
       if (!changes.settings || area!=='local') return
       const prev=this.mode.mode
       const comments=this.prefs.redditComments
+      const resolver=this.prefs.xResolver
       this.prefs=preferences(changes.settings.newValue)
       this.presentationOverride=null
       this.interrupt('发送设置或规则已改变，任务已取消')
       if (prev!==this.mode.mode && !this.partial && !this.unknown) this.clearEntries()
-      else if (comments!==this.prefs.redditComments && !this.partial && !this.unknown) {
+      else if (!this.partial && !this.unknown) {
+        if (resolver!==this.prefs.xResolver) this.pauseX('X 解析方式已更改，请重新读取。')
         this.entries=this.entries.filter(e=>{
-          if (e.source!=='reddit' || e.skip) return true
+          if (e.skip || e.source!=='reddit' || comments===this.prefs.redditComments) return true
           this.dispose(e)
           return false
         })
@@ -212,6 +221,12 @@ export class Controller {
     clearTimeout(e.expiry)
     if (e.job && chrome.runtime?.id) rpc('cancel',{job:e.job}).catch(()=>{})
     e.job=null
+  }
+  pauseX(error) {
+    for (const e of this.entries) if (e.source==='x' && !e.skip) {
+      this.dispose(e)
+      Object.assign(e,{status:'paused',item:null,timer:null,opted:false,selection:{},approved:false,error})
+    }
   }
   clearEntries() {
     this.entries.forEach(e=>this.dispose(e))
@@ -295,7 +310,7 @@ export class Controller {
     Object.assign(e,{job,opted:true,status:'reading',progress:'正在检查站点权限',error:'',item:null,approved:false,allowNoticeOnly:false,selection:{}})
     this.render()
     try {
-      const data=await rpc('read',{job,source:e.source,url:e.url,openUrl:e.openUrl,savedId:e.savedId})
+      const data=await rpc('read',{job,source:e.source,url:e.url,openUrl:e.openUrl,savedId:e.savedId,xResolver:this.prefs.xResolver})
       if (job!==e.job) return
       if (data.permission) e.status='permission'
       else {
@@ -322,7 +337,7 @@ export class Controller {
   async authorize(e) {
     this.interrupt('')
     try {
-      const granted=await rpc('authorize',{source:e.source})
+      const granted=await rpc('authorize',{source:e.source,xResolver:this.prefs.xResolver})
       if (!granted) {this.error='未获得读取权限。可在扩展管理页授权后重试。';this.render();return}
       this.error=''
       this.entries.filter(it=>it.source===e.source && it.status==='permission' && !it.skip).forEach(it=>this.read(it))

@@ -65,7 +65,7 @@ const sites=[
     scope:'分享文案、笔记与有序图集 · 支持 xhslink.com',
     parse(u,p) {
       if (u.host.endsWith('xhslink.com')) return short(u,p,/^\/(?:[a-zA-Z0-9_-]{1,16}\/)?[\w-]{3,100}$/)
-      const m=p.match(/^\/(?:explore|discovery\/item|user\/profile\/[a-z0-9]{16,40})\/([a-z0-9]{16,40})$/i)
+      const m=p.match(/^\/(?:explore|search_result|discovery\/item|user\/profile\/[a-z0-9]{16,40})\/([a-z0-9]{16,40})$/i)
       if (!m) return
       const url=base('www.xiaohongshu.com','/explore/'+m[1])
       // Signed share hints remain local to XHS. Never put them in citations.
@@ -84,7 +84,7 @@ const sites=[
     parse(u,p) {
       if (u.host==='v.douyin.com') return short(u,p,/^\/[\w-]{3,80}$/)
       const m=p.match(/^\/(?:share\/)?(note|video)\/(\d{5,32})$/)
-      const modal=/^(?:|\/discover|\/recommend|\/jingxuan|\/user\/[\w-]+)$/.test(p)?u.searchParams.get('modal_id'):null
+      const modal=/^(?:|\/discover|\/recommend|\/jingxuan|\/user\/[\w-]+|\/search\/[^/]{1,2048})$/.test(p) && u.searchParams.getAll('modal_id').length===1 ? u.searchParams.get('modal_id'):null
       const id=m?.[2]||modal
       if (!/^\d{5,32}$/.test(id||'')) return
       const kind=m?.[1]||'video'
@@ -147,7 +147,7 @@ export const siteRules=sites.map(({id,name,scope,hosts,images,api=[],parse,sampl
     if (!u || !hosts.includes(u.hostname)) return null
     return parse(u,u.pathname.replace(/\/+$/,'')) || null
   }
-  return {id,name,scope,version:'2.0.0',priority:80,hosts,images,normalize,match:value=>!!normalize(value),
+  return {id,name,scope,version:'2.1.0',priority:80,hosts,images,normalize,match:value=>!!normalize(value),
     sampleUrl,placeholder:'粘贴'+name+'链接或分享文案',inputLabel:'测试'+name+'链接',
     description:'在本机读取'+name+'的指定内容，按需获取图片',
     origins:[...hosts,...images,...api].map(origin).filter((v,i,a)=>a.indexOf(v)===i),

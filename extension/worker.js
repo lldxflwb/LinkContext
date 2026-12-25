@@ -13,22 +13,28 @@
     let [, handle2, id] = hit;
     return { id, url: "https://x.com/" + handle2 + "/status/" + id };
   }
-  var imageOrigins = ["https://publish.x.com/*", "https://x.com/*", "https://pbs.twimg.com/*"], xRule = {
+  var imageOrigins = ["https://publish.x.com/*", "https://x.com/*", "https://pbs.twimg.com/*"], tgxOrigin = "https://tgx.one/*", tgxOrigins = [tgxOrigin, "https://media.tgx.one/*"], localOrigins = [...imageOrigins, "https://video.twimg.com/*"];
+  function sourceOrigins(source, prefs) {
+    return source.id !== "x" ? source.origins : prefs?.xResolver === "tgx" ? [...tgxOrigins, "https://pbs.twimg.com/*"] : localOrigins;
+  }
+  var xRule = {
     id: "x",
     name: "X / Twitter",
-    version: "2.0.0",
+    version: "2.1.0",
     priority: 100,
     scope: "x.com、twitter.com · /用户名/status/数字 和 /i/web/status/数字",
-    origins: [...imageOrigins, "https://video.twimg.com/*"],
+    origins: [...localOrigins, ...tgxOrigins],
     sampleUrl: "https://x.com/jack/status/20",
     inputLabel: "测试帖子链接",
     placeholder: "粘贴 X 或 Twitter 帖子链接",
     description: "优先通过当前浏览器已登录的 X 账号读取原帖",
     purposes: {
+      "tgx.one": "仅在选择外部服务后，用公开的 X 帖子网址查询图文",
       "x.com": "优先使用当前登录态，在非激活标签页核对主帖",
       "publish.x.com": "原帖加载超时后仅尝试公开摘要，需人工核对",
       "pbs.twimg.com": "获取原图和页面提供的静态封面",
-      "video.twimg.com": "下载可访问的 MP4，在本机制作取帧拼图"
+      "video.twimg.com": "下载可访问的 MP4，在本机制作取帧拼图",
+      "media.tgx.one": "只在外部模式下读取返回的完整视频"
     },
     match: (url) => !!normalizeX(url),
     normalize: normalizeX
@@ -38,7 +44,7 @@
   var chatgptMeta = {
     id: "chatgpt",
     name: "ChatGPT",
-    version: "2.0.0",
+    version: "2.1.0",
     priority: 100,
     scope: "chatgpt.com · 当前对话输入框",
     origins: ["https://chatgpt.com/*"],
@@ -49,7 +55,7 @@
   var geminiMeta = {
     id: "gemini",
     name: "Gemini",
-    version: "2.0.0",
+    version: "2.1.0",
     priority: 100,
     scope: "gemini.google.com · 当前对话输入框",
     origins: ["https://gemini.google.com/*"],
@@ -132,7 +138,7 @@
       scope: "分享文案、笔记与有序图集 · 支持 xhslink.com",
       parse(u, p) {
         if (u.host.endsWith("xhslink.com")) return short(u, p, /^\/(?:[a-zA-Z0-9_-]{1,16}\/)?[\w-]{3,100}$/);
-        let m = p.match(/^\/(?:explore|discovery\/item|user\/profile\/[a-z0-9]{16,40})\/([a-z0-9]{16,40})$/i);
+        let m = p.match(/^\/(?:explore|search_result|discovery\/item|user\/profile\/[a-z0-9]{16,40})\/([a-z0-9]{16,40})$/i);
         if (!m) return;
         let url = base("www.xiaohongshu.com", "/explore/" + m[1]), open2 = new URL(url);
         for (let key2 of ["xsec_token", "xsec_source"]) {
@@ -150,7 +156,7 @@
       scope: "作品、图文和短链 · 支持 v.douyin.com",
       parse(u, p) {
         if (u.host === "v.douyin.com") return short(u, p, /^\/[\w-]{3,80}$/);
-        let m = p.match(/^\/(?:share\/)?(note|video)\/(\d{5,32})$/), modal = /^(?:|\/discover|\/recommend|\/jingxuan|\/user\/[\w-]+)$/.test(p) ? u.searchParams.get("modal_id") : null, id = m?.[2] || modal;
+        let m = p.match(/^\/(?:share\/)?(note|video)\/(\d{5,32})$/), modal = /^(?:|\/discover|\/recommend|\/jingxuan|\/user\/[\w-]+|\/search\/[^/]{1,2048})$/.test(p) && u.searchParams.getAll("modal_id").length === 1 ? u.searchParams.get("modal_id") : null, id = m?.[2] || modal;
         if (!/^\d{5,32}$/.test(id || "")) return;
         let kind = m?.[1] || "video";
         return match(id, base("www.douyin.com", "/" + kind + "/" + id), { kind });
@@ -226,7 +232,7 @@
       id,
       name,
       scope,
-      version: "2.0.0",
+      version: "2.1.0",
       priority: 80,
       hosts,
       images,
@@ -259,7 +265,7 @@
     home,
     scope: hosts[0] + " · 当前提问框",
     priority: 80,
-    version: "2.0.0",
+    version: "2.1.0",
     optional: !0,
     origins: hosts.map((h) => "https://" + h + "/*"),
     match: (page) => page.protocol === "https:" && !page.port && hosts.includes(page.hostname) && !/^\/(?:(?:auth|login|logout|signup|register|settings|account|billing|feedback|privacy|help|support)(?:\/|$))/i.test(page.pathname)
@@ -281,6 +287,7 @@
       global: mode(raw?.global),
       trigger: timing(raw?.trigger),
       presentation: raw?.presentation === "inline" ? "inline" : "markdown",
+      xResolver: raw?.xResolver === "tgx" ? "tgx" : "local",
       redditComments: raw?.redditComments === !0,
       fallbackInline: raw?.fallbackInline !== !1,
       enabled: Object.fromEntries([...sources, ...targets].map((r) => [r.id, active(raw, r.id)])),
@@ -393,8 +400,11 @@
     let data = await fetchLimited(url.href, ["application/json"], 512 * 1024, signal, 11e3);
     return JSON.parse(await data.text());
   }
-  async function fetchMedia(value, kind, signal, budget = limits.total) {
-    let url = validateMedia(value, kind);
+  function tgxVideo(value) {
+    return typeof value != "string" || value.length > 4096 ? null : /^https:\/\/media\.tgx\.one\/\?code=[a-zA-Z0-9_.~%+/=-]{12,4000}$/.test(value) ? value : null;
+  }
+  async function fetchMedia(value, kind, signal, budget = limits.total, resolver = "local") {
+    let url = resolver === "tgx" && kind === "video" ? tgxVideo(value) : validateMedia(value, kind);
     if (!url) throw Error("已阻止来源范围外的媒体地址");
     let blob = kind === "video" ? await fetchLimited(url, ["video/mp4"], Math.min(limits.video, budget), signal, 55e3) : await fetchLimited(url, ["image/jpeg", "image/webp", "image/gif", "image/png"], Math.min(limits.image, budget), signal, 2e4);
     if (!validHeader(new Uint8Array(await blob.slice(0, 16).arrayBuffer()), blob.type)) throw Error("媒体格式与文件内容不符");
@@ -663,7 +673,7 @@
           return;
         }
         if (n.tagName === "IMG") {
-          n.alt && /emoji|emoticon|smile/i.test(n.className) && out.push(n.alt);
+          n.alt && (/emoji|emoticon|smile/i.test(n.className) || site === "douyin" && n.alt.length <= 32 && new RegExp("\\p{Extended_Pictographic}|\\u20e3|\\p{Regional_Indicator}", "u").test(n.alt)) && out.push(n.alt);
           return;
         }
         let block = /^(?:DIV|ARTICLE|SECTION|P|UL|OL|LI|H[1-6]|PRE|BLOCKQUOTE|TR)$/.test(n.tagName);
@@ -691,7 +701,7 @@
       } catch {
         return "";
       }
-    }, root = null, title = "", text = "", author = "", publishedAt = "", gallery = "", video = !1, strict = !1, clip, poster = "", expected = 0, warnings = [], quotes = [], media = [], seen = /* @__PURE__ */ new Set(), isGit = site === "github", githubImage = (value) => {
+    }, root = null, title = "", text = "", author = "", publishedAt = "", gallery = "", video = !1, strict = !1, clip, poster = "", expected = 0, declared = 0, player = null, album = !1, conflictingSlide = !1, warnings = [], quotes = [], media = [], seen = /* @__PURE__ */ new Set(), isGit = site === "github", albumSite = site === "douyin" || site === "xhs", githubImage = (value) => {
       if (!isGit) return value;
       if (!value || /^(?:data|blob):/i.test(value)) return "";
       try {
@@ -709,8 +719,9 @@
     function image(value, alt = "") {
       let url = absolute(githubImage(value || ""));
       if (!url || /(?:\/avatar[s_\/]|\/emoji[s_\/]|\/favicon|\/icon[s_\/]|\/profile_images\/|\/badge[s\/]|\/logo\.)/i.test(url)) return;
-      let key2 = site === "xhs" ? url.split(/[?!]/)[0] : url.split("?")[0] + (new URL(url).searchParams.get("wx_fmt") || "");
-      seen.has(key2) || (seen.add(key2), media.push({ kind: "image", url, alt: clean(alt).slice(0, 1e3) }));
+      let u = new URL(url), key2 = site === "douyin" && u.hostname.endsWith(".douyinpic.com") ? u.pathname.split("~")[0] : site === "xhs" && u.hostname.endsWith(".xhscdn.com") ? u.pathname.split("!")[0] : url.split("?")[0] + (u.searchParams.get("wx_fmt") || "");
+      if (!seen.has(key2))
+        return seen.add(key2), media.push({ kind: "image", url, alt: clean(alt).slice(0, 1e3) }), !0;
     }
     switch (site) {
       case "github": {
@@ -749,13 +760,16 @@
       }
       case "xhs": {
         if (root = first("#noteContainer|.note-detail-mask .note-container|.note-container|.note-detail|main article"), root?.dataset.noteId && root.dataset.noteId !== route.id) return { state: "mismatch" };
-        title = str("#detail-title,.note-content .title", root), text = content(one("#detail-desc,.note-content .desc,.note-text", root)), author = str(".author-wrapper .username,.author .username,.author-container .name", root), publishedAt = str(".bottom-container .date,.publish-date", root), gallery = '.swiper-slide:not(.swiper-slide-duplicate) img,.slider-container img,.note-slider-img,[class*="carousel"] img';
+        title = str("#detail-title,.note-content .title", root), text = content(one("#detail-desc,.note-content .desc,.note-text", root)), author = str(".author-wrapper .username,.author .username,.author-container .name", root), publishedAt = str(".bottom-container .date,.publish-date", root), gallery = '.swiper-slide:not(.swiper-slide-duplicate) img,.slider-container img,.note-slider-img,[class*="carousel"] img', album = !!one('.swiper-wrapper,.slider-container,.note-slider-img,[class*="carousel"]', root);
         break;
       }
-      case "douyin":
-        if (root = first('[data-e2e="video-detail"]|[data-e2e="note-detail"]|#douyin-right-container .video-detail|.video-detail|.note-detail|main article|main'), root?.dataset.awemeId && root.dataset.awemeId !== route.id) return { state: "mismatch" };
-        title = str("h1", root), text = content(one('[data-e2e="video-desc"],[data-e2e="note-desc"],.video-info-detail,.note-desc', root)), author = str('[data-e2e="video-author-name"],[data-e2e="user-name"],.author-info .name', root), publishedAt = str('[data-e2e="video-publish-time"],.publish-time', root), gallery = '[data-e2e="note-image"] img,img[data-e2e="note-image"],.swiper-slide:not(.swiper-slide-duplicate) img,.note-images img,[class*="noteSwiper"] img', video = route.kind === "video";
+      case "douyin": {
+        if (root = first('main[data-e2e="note-detail"]|main[data-e2e="video-detail"]|[data-e2e="note-detail"]|[data-e2e="video-detail"]|#douyin-right-container .video-detail|.video-detail|.note-detail|main article|main'), root?.dataset.awemeId && root.dataset.awemeId !== route.id) return { state: "mismatch" };
+        player = one('#player-container,[data-e2e="player-container"],.basePlayerContainer', root);
+        let user = one('#user-info,[data-e2e="user-info"]', root), info = user?.parentElement || root, time = many("span", info).findLast((n) => /^发布时间\s*[：:]/.test(n.textContent.trim()) && n.textContent.length < 80 && !n.closest('aside,li,[data-e2e*="comment"],[data-e2e*="recommend"]'))?.closest("div"), caption = time?.previousElementSibling, known = one('[data-e2e="video-desc"],[data-e2e="note-desc"],.video-info-detail,.note-desc', root), direct = caption && info.contains(caption) && !caption.contains(user) && !caption.contains(player) && !caption.matches("aside,nav,form") && !one("form,textarea,[contenteditable],video", caption);
+        text = content(direct ? caption : known), title = str(':scope > h1,[data-e2e="video-title"],[data-e2e="note-title"]', root), author = str('a[href*="/user/"]', user) || str('[data-e2e="video-author-name"],[data-e2e="user-name"],.author-info .name', root), publishedAt = (time?.innerText || str('[data-e2e="video-publish-time"],.publish-time', root)).replace(/^发布时间\s*[：:]\s*/, "").trim(), gallery = '[data-e2e="note-image"] img,img[data-e2e="note-image"],.dySwiperSlide img,.swiper-slide:not(.swiper-slide-duplicate) img,.note-images img,[class*="noteSwiper"] img', album = !!one('.dySwiperSlide,[data-e2e="note-image"],.note-images', player || root), video = !album && route.kind === "video";
         break;
+      }
       case "bilibili":
         route.kind === "article" ? (root = first("#read-article-holder|.article-holder|.read-article-holder|article"), title = str("h1.title,.article-title,h1"), gallery = "figure img,img[data-src],img[data-original]", strict = !0) : (root = one("#video-info-container,#app"), title = str("h1.video-title,.video-title,h1"), text = content(one("#v_desc .desc-info-text,#v_desc .desc-info,.video-desc-container .desc-info-text,.video-description")), clip = one("#bilibili-player video,.bpx-player-container video"), video = !0), author = str(".up-name,.up-info__detail .username,.article-author .name"), publishedAt = str(".pubdate-text,.video-publish");
         break;
@@ -789,25 +803,31 @@
         return { state: "restricted" };
     }
     if (strict && !root && !text) return { state: "loading" };
-    if (strict && root && !text && (text = content(root)), !isGit && (title ||= meta("og:title") || scalar(structured.headline) || scalar(structured.name), author ||= meta("author") || scalar(structured.author?.name) || scalar(structured.author), publishedAt ||= meta("article:published_time") || scalar(structured.datePublished) || scalar(structured.uploadDate), !text && !strict)) {
+    if (strict && root && !text && (text = content(root)), !isGit && ((site !== "douyin" || !text) && (title ||= meta("og:title") || scalar(structured.headline) || scalar(structured.name)), author ||= meta("author") || scalar(structured.author?.name) || scalar(structured.author), publishedAt ||= meta("article:published_time") || scalar(structured.datePublished) || scalar(structured.uploadDate), !text && !strict)) {
       let caption = scalar(structured.articleBody) || scalar(structured.description) || meta("og:description") || meta("description");
-      caption && caption !== title && (text = caption), text && !root && warnings.push("只读取到页面公开摘要，正文或图集可能不完整");
+      caption && caption !== title && (text = caption), text && (!root || albumSite && !scalar(structured.articleBody)) && warnings.push("只读取到页面公开摘要，正文或图集可能不完整");
     }
     if (gallery && root) {
-      let nodes = many(gallery, root).slice(0, 100);
-      if (site === "xhs" || site === "douyin") {
-        let count2 = str('.fraction,.swiper-pagination-fraction,.note-slider-count,[data-e2e="note-image-count"],[class*="image-count"]', root).match(/\/\s*(\d{1,4})\b/), slideIndex = (n) => Number(n.closest("[data-swiper-slide-index]")?.dataset.swiperSlideIndex), indexed = nodes.map(slideIndex);
+      let scope = player || root, nodes = many(gallery, scope).slice(0, albumSite ? 400 : 100), occupied = /* @__PURE__ */ new Set();
+      if (albumSite) {
+        let counter = one('.fraction,.swiper-pagination-fraction,.note-slider-count,[data-e2e="note-image-count"],[class*="image-count"]', root), fraction = player && many("span,div", player).find((n) => n.childElementCount < 4 && /^\s*\d{1,4}\s*\/\s*\d{1,4}\s*$/.test(n.textContent)), count2 = (counter || fraction)?.textContent.match(/\/\s*(\d{1,4})\b/), slideIndex = (n) => Number(n.closest("[data-swiper-slide-index]")?.dataset.swiperSlideIndex), indexed = nodes.map(slideIndex);
         indexed.length && indexed.every((i) => Number.isInteger(i) && i >= 0 && i < 1e3) && (nodes.sort((a, b) => slideIndex(a) - slideIndex(b)), expected = Math.max(...indexed) + 1);
-        let slides = many(".swiper-slide:not(.swiper-slide-duplicate)", root).filter((n) => !n.closest(".recommend,.related,.comments"));
-        expected = Math.max(expected, Number(count2?.[1] || 0), slides.length);
+        let slides = many(".dySwiperSlide,.swiper-slide:not(.swiper-slide-duplicate)", scope).filter((n) => !n.closest('.recommend,.related,.comments,[data-e2e*="recommend"],[data-e2e*="comment"]'));
+        declared = Number(count2?.[1] || 0), expected = Math.max(expected, declared, slides.length);
       }
       for (let img of nodes) {
         if (img.closest('.swiper-slide-duplicate,[class*="avatar" i],.recommend,.related,.weibo-rp,[class*="retweet"],[class*="Feed_retweet"],[data-e2e*="recommend"],[data-testid*="recommend"],a[href*="/users/"]') || !isGit && img.closest('[class*="comment" i]') || img.naturalWidth && img.naturalWidth <= 4 && !img.dataset.src && !img.dataset.original) continue;
         let bg = img.style.backgroundImage?.match(/url\(["']?([^"')]+)["']?\)/)?.[1], src = img.dataset.original || img.dataset.actualsrc || img.dataset.src || img.dataset.url || img.currentSrc || img.getAttribute("src") || bg;
-        src && !/^(data:|blob:)/.test(src) && image(src, img.alt);
+        if (!src || /^(data:|blob:)/.test(src)) continue;
+        let added = image(src, img.alt);
+        if (!albumSite || !added) continue;
+        let slide = img.closest(".dySwiperSlide,.swiper-slide,[data-swiper-slide-index]");
+        if (!slide) continue;
+        let position = slide.dataset.swiperSlideIndex || slide;
+        occupied.has(position) && (conflictingSlide = !0), occupied.add(position);
       }
     }
-    ["xhs", "douyin", "reddit", "weibo"].includes(site) && (clip = many("video", root).find((el) => !el.closest('aside,.recommend,.related,.comments,.weibo-rp,[class*="retweet"],[data-e2e*="recommend"]')), video ||= !!clip || /^video/i.test(meta("og:type")) || structured["@type"] === "VideoObject", site === "douyin" && media.length && !clip && !/^video/i.test(meta("og:type")) && (video = !1));
+    ["xhs", "douyin", "reddit", "weibo"].includes(site) && (clip = many("video", player || root).find((el) => !el.closest('aside,.recommend,.related,.comments,.weibo-rp,[class*="retweet"],[data-e2e*="recommend"]')), video ||= !!clip || /^video/i.test(meta("og:type")) || structured["@type"] === "VideoObject", site === "douyin" && (album || media.length && !clip && !/^video/i.test(meta("og:type"))) && (video = !1));
     let og = many('meta[property="og:image"],meta[property="og:image:secure_url"]').map((e) => e.content), images = Array.isArray(structured.image) ? structured.image : [structured.image];
     if (!isGit && !strict && !video && !media.length && ["xhs", "douyin", "weibo", "reddit"].includes(site)) {
       for (let u of [...images.map((v) => v?.url || v), ...og]) typeof u == "string" && image(u);
@@ -826,17 +846,108 @@
       for (let i = media.length - 1; i >= 0; i--) poster && media[i].url.split("?")[0] === poster.split("?")[0] && media.splice(i, 1);
       media.push({ kind: "video", poster, duration });
     }
-    return expected > media.length && warnings.push("图集显示 " + expected + " 项，当前只读到 " + media.length + " 项，请核对后再附加"), text.length > 6e4 && warnings.push("正文超过 60000 字符，已截断"), media.length > 32 && warnings.push("媒体超过 32 项，仅预览前 32 项"), !text && !media.length && !title ? { state: "loading" } : (!text && !media.length && route.kind !== "question" && warnings.push("只读取到标题，请核对页面是否完整"), !root && !text && !title ? { state: "loading" } : !title && !text && !media.some((m) => m.url || m.poster) ? { state: "loading" } : {
+    expected > media.length && warnings.push("图集显示 " + expected + " 项，当前只读到 " + media.length + " 项，请核对后再附加"), albumSite && !video && (conflictingSlide || declared && media.length > declared || expected && media.length > expected) && warnings.push("图片与相册页码无法一一对应，请核对后再附加"), site === "douyin" && !text && !title && media.length && warnings.push("没有读取到作品说明，请核对原文"), (site === "douyin" || album) && !video && !media.length && !expected && (title || text) && warnings.push("未读取到作品配图，请核对原文"), text.length > 6e4 && warnings.push("正文超过 60000 字符，已截断");
+    let cap = albumSite ? 100 : 32;
+    return media.length > cap && warnings.push("媒体超过 " + cap + " 项，仅预览前 " + cap + " 项"), !text && !media.length && !title ? { state: "loading" } : (!text && !media.length && route.kind !== "question" && warnings.push("只读取到标题，请核对页面是否完整"), !root && !text && !title ? { state: "loading" } : !title && !text && !media.some((m) => m.url || m.poster) ? { state: "loading" } : {
       state: "ready",
       identity: absolute(meta("og:url") || attr('link[rel="canonical"]', "href")),
       title: clean(title).slice(0, 500),
       author: clean(author).slice(0, 230),
       publishedAt: clean(publishedAt).slice(0, 100),
       text: clean(text).slice(0, 6e4),
-      media: media.slice(0, 32),
+      media: media.slice(0, cap),
+      expected,
       warnings,
       quotes
     });
+  }
+
+  // src/sources/tgx.js
+  var tgxHome = "https://tgx.one/";
+  function tgxPage(url, stage) {
+    let state = (state2) => ({ state: state2 });
+    if (location.href !== "https://tgx.one/" || window.top !== window || !/^https:\/\/x\.com\/(?:i\/web|[A-Za-z0-9_]{1,32})\/status\/\d{1,32}$/.test(url)) return state("mismatch");
+    let all = (s, n = document) => Array.from(n?.querySelectorAll(s) || []), visible = (n) => n?.getClientRects().length && getComputedStyle(n).visibility !== "hidden";
+    if (document.readyState !== "complete" || !document.body) return state("loading");
+    if (all('iframe[src*="captcha"],[data-testid=challenge],input[type=password]').some(visible) || /^(Just a moment|Access Denied|安全验证|访问受限)/i.test(document.title)) return state("restricted");
+    let fields = all('form input[data-slot="input"][type="text"]').filter(visible);
+    if (fields.length !== 1) return state("loading");
+    let field = fields[0], form = field.form;
+    if (!form || !/[X𝕏]|twitter/i.test(field.placeholder) || field.disabled || field.readOnly) return state("loading");
+    let users = all("main h5").filter((n) => /^@\s*\w{1,32}$/.test(n.textContent.trim())), user = users[0];
+    if (users.length > 1) return state("mismatch");
+    if (stage === "fill")
+      return field.value || user ? state("mismatch") : (field.value = url, field.dispatchEvent(new InputEvent("input", { bubbles: !0, inputType: "insertText", data: url })), field.dispatchEvent(new Event("change", { bubbles: !0 })), state("entered"));
+    if (field.value !== url) return state("mismatch");
+    let submit = form.querySelector("button[type=submit]");
+    if (stage === "submit" && !user)
+      return submit?.disabled || submit?.getAttribute("aria-busy") === "true" ? state("submitted") : !submit || !visible(submit) ? state("loading") : (form.requestSubmit(submit), state("submitted"));
+    let alert = all("[role=alert],[data-sonner-toast]").some((el) => visible(el) && el.innerText?.trim());
+    if (alert && !user) return state("error");
+    if (!user) return state("loading");
+    let profile = user.parentElement?.parentElement?.parentElement, card = profile?.parentElement, name = user.parentElement?.querySelector("h4"), list = card?.previousElementSibling;
+    if (!card || !name || !list || !form.closest("main")?.contains(card) || list.contains(form)) return state("mismatch");
+    let sections = Array.from(card.children), after = sections.slice(sections.indexOf(profile) + 1), text = (after.length >= 2 && after.at(-1).classList.contains("flex-auto") ? after.at(-1) : null)?.innerText?.trim() || "", handle2 = user.textContent.replace(/^@\s*/, "").trim(), link = profile.querySelector('a[href*="/status/"]')?.href || "", media = [], id = url.split("/").at(-1), publishedAt = "", fileId = !1;
+    if (list.children.length > 12) return state("mismatch");
+    for (let entry of list.children) {
+      let picture = entry.querySelector("img"), sources2 = all("a[download]", entry), stamp = all("time,p", entry).find((el) => /^\d{4}[-/]\d{1,2}[-/]\d{1,2}\s/.test(el.innerText?.trim()));
+      if (!picture && !sources2.length && !stamp) continue;
+      publishedAt || (publishedAt = stamp?.innerText?.trim().slice(0, 55) || "");
+      let src = picture?.src || "", alt = picture?.alt?.trim().slice(0, 2e3) || "", size = (a) => a.innerText?.trim().match(/^(\d{2,5})\s*[×x]\s*(\d{2,5})$/), videos = sources2.filter(size);
+      if (sources2.some((a) => a.download.split(/\D+/).includes(id)) && (fileId = !0), videos.length || /\/(?:ext_tw_video_thumb|amplify_video_thumb|tweet_video_thumb)\//.test(src)) {
+        let seconds = all("span,time,p,div", entry).find((el) => el !== stamp && !el.childElementCount && /^(?:\d{1,2}:)?\d{1,2}:[0-5]\d$/.test(el.innerText?.trim()))?.innerText.trim(), duration = seconds ? seconds.split(":").reduce((t, v) => 60 * t + Number(v), 0) : 0, raw = { kind: "video", poster: src, duration };
+        {
+          let area = (a) => Number(size(a)[1]) * Number(size(a)[2]);
+          raw.urls = videos.sort((a, b) => area(b) - area(a)).slice(0, 4).map((a) => a.href);
+        }
+        media.push(raw);
+      } else media.push({ kind: "image", url: src, alt });
+    }
+    return {
+      state: "ready",
+      handle: handle2,
+      author: name.innerText.trim().slice(0, 180),
+      link,
+      fileId,
+      publishedAt,
+      text: text.slice(0, 6e4),
+      truncated: text.length > 6e4,
+      media,
+      alert
+    };
+  }
+  function parseTgxResult(ref, data) {
+    let mismatch = () => {
+      throw Error("无法核对 TGX.one 返回的帖子编号或作者，已停止读取");
+    };
+    (normalizeX(ref.url)?.id !== ref.id || !/^\w{1,32}$/.test(data?.handle || "") || !Array.isArray(data.media) || data.media.length > 12) && mismatch();
+    let expected = new URL(ref.url).pathname.split("/status/")[0].slice(1).toLowerCase();
+    expected !== "i/web" && expected !== "i" && expected !== data.handle.toLowerCase() && mismatch(), data.link && normalizeX(data.link)?.id !== ref.id && mismatch();
+    let verified = !!data.link || data.fileId === !0, time = String(data.publishedAt || "").match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})\s+(\d{1,2}):(\d{2}):(\d{2})$/), publishedAt = "", timeMatches = !1;
+    if (time) {
+      let date = new Date(+time[1], +time[2] - 1, +time[3], +time[4], +time[5], +time[6]);
+      if (/^\d{16,19}$/.test(ref.id)) {
+        let ms = Number(BigInt(ref.id) >> 22n) + 1288834974657;
+        timeMatches = Math.abs(date.getTime() - ms) < 1e3, !timeMatches && !verified && mismatch();
+      }
+      Number.isFinite(date.getTime()) && (publishedAt = date.toISOString());
+    }
+    let warnings = [], media = [], seen = /* @__PURE__ */ new Set();
+    !verified && !timeMatches && warnings.push("TGX.one 未返回可核对的帖号和时间，请对照原帖确认");
+    for (let raw of data.media) {
+      let video = raw.kind === "video", src = validateMedia(video ? raw.poster : raw.url, "image"), path = src && new URL(src).pathname;
+      if (path && seen.has(path)) {
+        warnings.push("外部结果包含重复媒体，请核对原帖");
+        continue;
+      }
+      if (path && seen.add(path), video) {
+        let item = { kind: "video", poster: path && !path.startsWith("/media/") ? src : "", duration: raw.duration };
+        item.urls = Array.isArray(raw.urls) ? raw.urls.slice(0, 4) : [], media.push(item);
+      } else path?.startsWith("/media/") ? media.push({ kind: "image", url: src, alt: String(raw.alt || "").slice(0, 2e3) }) : warnings.push("TGX.one 未提供可核对的原站图片，请核对后再附加");
+    }
+    let text = String(data.text || "").trim().slice(0, 6e4);
+    if (!media.length && !text) throw Error("TGX.one 没有返回可用的正文或媒体");
+    return (data.truncated || /(?:…|\.\.\.)$/.test(text)) && warnings.push("外部结果的正文可能未完整显示，请核对原帖"), !media.length && (data.alert || /https?:\/\/t\.co\//.test(text)) && warnings.push("TGX.one 只返回文字，未核实媒体是否完整"), text || warnings.push("TGX.one 没有返回正文，请核对原帖"), { text, author: [data.author, "@" + data.handle].filter(Boolean).join(" "), publishedAt, media, quotes: [], warnings };
   }
 
   // src/background/source-tab.js
@@ -846,6 +957,7 @@
   }
   function destination(url, state) {
     if (!state.source) return samePost(url, state.id);
+    if (state.source === "tgx") return url === tgxHome;
     let next = url?.startsWith("https://") && siteFor(state.source)?.normalize(url);
     return next ? state.resolved ? next.id === state.resolved : next.id === state.id ? !0 : state.short && !next.short ? (state.resolved = next.id, !0) : !1 : !1;
   }
@@ -874,6 +986,55 @@
     let records = await chrome.storage.session.get(null);
     for (let [key2, entry] of Object.entries(records))
       key2.startsWith("source-") && entry.expires <= Date.now() && await closeIfOwned(Number(key2.slice(7)), entry.id);
+  }
+  async function readTgxTab(ref, ctx) {
+    let { signal, windowId, progress } = ctx;
+    if (ctx.xResolver !== "tgx" || normalizeX(ref.url)?.url !== ref.url || normalizeX(ref.url)?.id !== ref.id) throw Error("外部解析请求不匹配");
+    check(signal);
+    let tab = await chrome.tabs.create({ windowId, url: tgxHome, active: !1 }), record = { id: ref.id, source: "tgx", expires: Date.now() + 45e3 }, state = { ...record, taken: tab.active };
+    temp.set(tab.id, state);
+    try {
+      await chrome.storage.session.set({ [tag(tab.id)]: record }), await chrome.alarms.create("source-cleanup-" + tab.id, { when: record.expires + 1e3 });
+      let start = Date.now(), stage = "fill", doc = "", last = "", since = 0;
+      for (progress("正在打开外部服务 TGX.one"); Date.now() - start < 25e3; ) {
+        await delay(350, signal);
+        let current2 = await chrome.tabs.get(tab.id).catch(() => null);
+        if (!current2 || state.taken || current2.active || current2.pinned || current2.highlighted)
+          throw taken(tab.id), stop("TGX.one 页面已关闭、跳转或由你接管");
+        if (!current2.url || current2.pendingUrl || current2.url === "about:blank" || current2.status !== "complete") continue;
+        if (!destination(current2.url, state)) throw Error("外部服务地址不匹配");
+        let target = doc ? { tabId: tab.id, documentIds: [doc] } : { tabId: tab.id, frameIds: [0] };
+        check(signal);
+        let [reply] = await chrome.scripting.executeScript({ target, func: tgxPage, args: [ref.url, stage] }).catch(() => []);
+        if (check(signal), state.taken) throw stop("TGX.one 页面已由你接管");
+        let data = reply?.result;
+        if (!data || !reply.documentId || doc && reply.documentId !== doc) throw Error("无法核对 TGX.one 返回页面，已停止解析");
+        if (doc = reply.documentId, data.state === "restricted") throw Error("TGX.one 暂时无法访问或需要验证，可在获取设置中切回本机解析");
+        if (data.state === "mismatch") throw Error("TGX.one 返回的内容与请求不一致，已停止解析");
+        if (data.state === "error") throw Error("TGX.one 未找到可用内容，请检查公开链接或切回本机解析");
+        if (data.state === "entered") {
+          stage = "submit", progress("正在通过 TGX.one 查询 X 帖子");
+          continue;
+        }
+        if (data.state === "submitted") {
+          stage = "result";
+          continue;
+        }
+        if (data.state !== "ready") {
+          last = "";
+          continue;
+        }
+        let snapshot = JSON.stringify(data);
+        if (last !== snapshot) {
+          last = snapshot, since = Date.now();
+          continue;
+        }
+        if (Date.now() - since >= 1050) return parseTgxResult(ref, data);
+      }
+      throw Error("TGX.one 未在限定时间内返回可核对的结果，可重试或切回本机解析");
+    } finally {
+      await closeIfOwned(tab.id, ref.id);
+    }
   }
   async function readSiteTab(site, ref, ctx) {
     let { signal, progress, windowId } = ctx, url = ref.openUrl || ref.url;
@@ -1018,14 +1179,24 @@
   }
   async function save(blob, ctx, format) {
     let ref = uuid(), { job, owner: owner2, tab } = ctx;
-    return await run(!0, (s) => s.put({ ref, job, owner: owner2, tab, blob, expires: Date.now() + limits.ttl })), { fileRef: ref, format, mime: blob.type, bytes: blob.size };
+    return await run(!0, (s) => s.put({ ref, job, owner: owner2, tab, blob, xResolver: ctx.source === "x" ? ctx.xResolver : void 0, expires: Date.now() + limits.ttl })), { fileRef: ref, format, mime: blob.type, bytes: blob.size };
   }
-  function receipt({ job, owner: owner2, tab, source, savedId, redditComments }) {
-    return run(!0, (s) => s.add({ ref: job, job, owner: owner2, tab, source, savedId, comments: source === "reddit" && !!redditComments, expires: Date.now() + limits.ttl }));
+  function receipt({ job, owner: owner2, tab, source, savedId, redditComments, xResolver }) {
+    return run(!0, (s) => s.add({
+      ref: job,
+      job,
+      owner: owner2,
+      tab,
+      source,
+      savedId,
+      xResolver: source === "x" ? xResolver : void 0,
+      comments: source === "reddit" && !!redditComments,
+      expires: Date.now() + limits.ttl
+    }));
   }
   async function isLive(job, ctx, prefs) {
     let r = await run(!1, (s) => s.get(job.id));
-    return r && r.job === job.id && r.owner === ctx.owner && r.tab === ctx.tab && r.source === job.source && r.savedId === job.savedId && (r.source !== "reddit" || r.comments === prefs.redditComments) && r.expires > Date.now();
+    return r && r.job === job.id && r.owner === ctx.owner && r.tab === ctx.tab && r.source === job.source && r.savedId === job.savedId && (r.source !== "reddit" || r.comments === prefs.redditComments) && (r.source !== "x" || (r.xResolver || "local") === prefs.xResolver) && r.expires > Date.now();
   }
   async function load(ref, ctx) {
     let row = await run(!1, (s) => s.get(ref));
@@ -1039,6 +1210,15 @@
       req.onsuccess = () => {
         let c = req.result;
         c && ((!owner2 || c.value.owner === owner2) && c.delete(), c.continue());
+      };
+    });
+  }
+  function cleanupResolver(resolver) {
+    return run(!0, (s) => {
+      let req = s.openCursor();
+      req.onsuccess = () => {
+        let cursor = req.result;
+        cursor && (cursor.value.xResolver === resolver && cursor.delete(), cursor.continue());
       };
     });
   }
@@ -1056,9 +1236,9 @@
         creating = null;
       }), creating;
   }
-  async function localMedia(op, ref, { job, owner: owner2, tab, signal }) {
+  async function localMedia(op, ref, { job, owner: owner2, tab, signal, source, xResolver }) {
     check(signal), await ensure(), check(signal);
-    let send = (operation) => chrome.runtime.sendMessage({ channel: "linkcontext-local-media", op: operation, ref, job, owner: owner2, tab }), onAbort = () => send("cancel").catch(() => {
+    let send = (operation) => chrome.runtime.sendMessage({ channel: "linkcontext-local-media", op: operation, ref, job, owner: owner2, tab, source, xResolver }), onAbort = () => send("cancel").catch(() => {
     });
     signal.addEventListener("abort", onAbort, { once: !0 });
     try {
@@ -1079,7 +1259,7 @@
     }
   }
   async function readVideo(raw, result, ctx, budget, get) {
-    let { signal } = ctx, mp4s = (raw.urls || []).filter((u) => validateMedia(u, "video"));
+    let { signal } = ctx, mp4s = (raw.urls || []).filter((u) => ctx.xResolver === "tgx" ? tgxVideo(u) : validateMedia(u, "video"));
     try {
       let mp4 = await get(mp4s, "video", "mp4");
       ctx.progress("正在本机制作时间戳拼图");
@@ -1098,9 +1278,10 @@
   }
 
   // src/background/images.js
-  async function jpeg(blob, width, height) {
+  async function jpeg(blob, width, height, dimensions) {
     let image = await createImageBitmap(blob);
     try {
+      dimensions && (dimensions.width = image.width, dimensions.height = image.height);
       let scale = Math.min(1, width / image.width, height / image.height), canvas = new OffscreenCanvas(Math.max(1, Math.round(image.width * scale)), Math.max(1, Math.round(image.height * scale))), ctx = canvas.getContext("2d", { alpha: !1 });
       return ctx.fillStyle = "#f2f4f8", ctx.fillRect(0, 0, canvas.width, canvas.height), ctx.drawImage(image, 0, 0, canvas.width, canvas.height), await canvas.convertToBlob({ type: "image/jpeg", quality: width > 240 ? 0.92 : 0.78 });
     } finally {
@@ -1108,8 +1289,8 @@
     }
   }
   var stillPoster = (blob) => jpeg(blob, 1920, 1920);
-  async function imageThumbnail(blob) {
-    let small = await jpeg(blob, 240, 300), bytes = new Uint8Array(await small.arrayBuffer()), binary = "";
+  async function imageThumbnail(blob, dimensions) {
+    let small = await jpeg(blob, 240, 300, dimensions), bytes = new Uint8Array(await small.arrayBuffer()), binary = "";
     for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
     return "data:image/jpeg;base64," + btoa(binary);
   }
@@ -1153,7 +1334,7 @@
       for (let url of [...new Set(urls)].slice(0, 4)) {
         check(signal);
         try {
-          let blob = await fetchMedia(url, kind, signal, budget.remaining);
+          let blob = await fetchMedia(url, kind, signal, budget.remaining, ctx.xResolver);
           check(signal);
           let v = await save(blob, ctx, format);
           return budget.remaining -= blob.size, result.variants.push(v), v;
@@ -1179,10 +1360,10 @@
     async extract(url, signal, ctx) {
       let ref = normalizeX(url);
       if (!ref) throw Error("不支持的 X 链接");
-      ctx.progress("正在用当前浏览器的 X 登录态读取原帖");
-      let data;
-      try {
-        data = await fromTab(ref, signal, ctx.progress, ctx.windowId), data.text.endsWith("…") && data.warnings.push("正文以省略号结尾，请核对是否完整");
+      let remote = ctx.xResolver === "tgx", data;
+      if (remote) data = await readTgxTab(ref, ctx);
+      else try {
+        ctx.progress("正在用当前浏览器的 X 登录态读取原帖"), data = await fromTab(ref, signal, ctx.progress, ctx.windowId), data.text.endsWith("…") && data.warnings.push("正文以省略号结尾，请核对是否完整");
       } catch (e) {
         if (check(signal), e.code !== "page-timeout") throw e;
         ctx.progress("本机页面超时，正在检查 X 公开摘要");
@@ -1205,7 +1386,9 @@
         quotes: data.quotes.map(cleanQuote),
         assets: [],
         warnings: [...new Set(data.warnings)]
-      }, budget = { remaining: limits.total };
+      };
+      remote && (item.resolver = "tgx");
+      let budget = { remaining: limits.total };
       for (let [i, raw] of data.media.entries())
         check(signal), ctx.progress("正在读取媒体 " + (i + 1) + " / " + data.media.length), item.assets.push(await getAsset(raw, i, ctx, budget));
       if (check(signal), !item.text && !item.quotes.length && !item.assets.length) throw Error("原帖内容不可用");
@@ -1277,7 +1460,18 @@
       let blob = await fetchLimited(src, ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"], Math.min(limits.image, budget.remaining), ctx.signal, 14e3), header = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
       if (!validHeader(header, blob.type)) throw Error("文件与声明的图片格式不符");
       if ((video || blob.type === "image/avif") && (blob = await stillPoster(blob)), blob.size > Math.min(limits.image, budget.remaining)) throw Error("文件超过本机处理上限");
-      check(ctx.signal), asset.thumbnail = await imageThumbnail(blob), check(ctx.signal), asset.variants.push(await save(blob, ctx, video ? "cover" : "original")), budget.remaining -= blob.size;
+      check(ctx.signal);
+      let dimensions = {}, thumbnail = await imageThumbnail(blob, dimensions);
+      if (["douyin", "xhs"].includes(site.id) && Math.min(dimensions.width, dimensions.height) <= 4)
+        throw Error("该位置仅返回占位图片");
+      if (check(ctx.signal), blob.size > budget.remaining) throw Error("图片合计超过本机处理上限");
+      budget.remaining -= blob.size;
+      try {
+        asset.variants.push(await save(blob, ctx, video ? "cover" : "original"));
+      } catch (e) {
+        throw budget.remaining += blob.size, e;
+      }
+      Object.assign(asset, { thumbnail, ...dimensions });
     } catch (e) {
       check(ctx.signal), video ? asset.posterUnavailable = !0 : asset.problem = "图片读取失败，" + failure(e);
     }
@@ -1305,9 +1499,19 @@
       warnings: [...new Set(data.warnings)]
     };
     data.canonical && data.canonical !== ref.url && site.normalize(data.canonical) && (item.canonical = data.canonical);
-    let budget = { remaining: limits.total };
-    for (let [index, raw] of data.media.entries())
-      check(signal), ctx.progress("正在核对媒体 " + (index + 1) + " / " + data.media.length), item.assets.push(await assetOf(site, raw, index, ctx, budget));
+    let budget = { remaining: limits.total }, album = ["xhs", "douyin"].includes(site.id), batch = album ? 3 : 1;
+    album && data.expected && (item.expectedImages = data.expected);
+    for (let i = 0; i < data.media.length; i += batch) {
+      check(signal);
+      let group = data.media.slice(i, i + batch);
+      ctx.progress("正在核对媒体 " + (i + 1) + (group.length > 1 ? "–" + (i + group.length) : "") + " / " + data.media.length);
+      let result = await Promise.allSettled(group.map((raw, j) => assetOf(site, raw, i + j, ctx, budget)));
+      check(signal);
+      for (let row of result) {
+        if (row.status === "rejected") throw row.reason;
+        item.assets.push(row.value);
+      }
+    }
     if (!(item.text || item.assets.length || item.title)) throw Error("未取得可供附加的资料");
     return item;
   }
@@ -1547,7 +1751,11 @@
     if (!src) throw Error("未注册的获取规则");
     return src;
   }
-  var allowed = (src) => chrome.permissions.contains({ origins: src.origins }), jobKey = (c, job) => c.tab + "-" + c.owner + "-" + job;
+  var allowed = (src, prefs) => chrome.permissions.contains({ origins: sourceOrigins(src, prefs) });
+  function checkResolver(m, prefs) {
+    if (m.source === "x" && (m.xResolver ?? "local") !== prefs.xResolver) throw Error("X 解析方式已切换，请重新读取");
+  }
+  var jobKey = (c, job) => c.tab + "-" + c.owner + "-" + job;
   function tell(c, msg) {
     let obj = { channel: "linkcontext-event", ...msg };
     (c.admin ? chrome.runtime.sendMessage({ ...obj, owner: c.owner }) : chrome.tabs.sendMessage(c.tab, obj, { documentId: c.owner })).catch(() => {
@@ -1574,8 +1782,8 @@
     jobs.set(key2, ctx);
     try {
       let prefs = await getSettings();
-      if (await verifyTarget(c), ctx.openUrl = extra?.openUrl, ctx.redditComments = prefs.redditComments, checkTarget(c, prefs), !local && !active(prefs, src.id)) throw Error("获取规则已停用");
-      if (!local && !await allowed(src)) return { permission: !0 };
+      if (checkResolver(m, prefs), ctx.xResolver = prefs.xResolver, await verifyTarget(c), ctx.openUrl = extra?.openUrl, ctx.redditComments = prefs.redditComments, checkTarget(c, prefs), !local && !active(prefs, src.id)) throw Error("获取规则已停用");
+      if (!local && !await allowed(src, prefs)) return { permission: !0 };
       check(signal), await chrome.alarms.get("linkcontext-expire") || await chrome.alarms.create("linkcontext-expire", { periodInMinutes: 1 }), local && (ctx.savedId = m.savedId);
       let item = local ? await copyShelf(m.savedId, ctx) : await extractors.get(src.id).extract(ref.url, signal, ctx);
       if (check(signal), !local && (item.id !== ref.id || item.url !== ref.url)) throw Error("来源编号不一致");
@@ -1609,7 +1817,7 @@
       if (!isId(j.id) || !await isLive(j, c, prefs)) throw Error("资料已过期或不属于此页面，请重新读取");
       if (j.source === "shelf") {
         if (!await hasShelf(j.savedId)) throw Error("暂存资料已移除或过期");
-      } else if (!active(prefs, j.source) || !await allowed(sourceFor(j.source))) throw Error("获取规则已停用或授权已撤销");
+      } else if (!active(prefs, j.source) || !await allowed(sourceFor(j.source), prefs)) throw Error("获取规则已停用或授权已撤销");
     }
     if (m.commit) {
       if (m.boot !== boot || committed.has(m.action)) throw Error("发送操作已失效或重复，请核对对话");
@@ -1663,9 +1871,10 @@
       case "probe":
         return probe(m, c);
       case "authorize": {
-        let src = sourceFor(m.source);
+        let src = sourceFor(m.source), prefs = await getSettings();
+        if (checkResolver(m, prefs), !active(prefs, src.id)) throw Error("获取规则已停用");
         try {
-          return await chrome.permissions.request({ origins: src.origins });
+          return await chrome.permissions.request({ origins: sourceOrigins(src, prefs) });
         } catch {
           return await chrome.tabs.create({ url: options + "#get" }), !1;
         }
@@ -1692,13 +1901,20 @@
   });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local" || !changes.settings) return;
-    let prefs = changes.settings.newValue;
-    refreshTargets().catch(() => {
+    let prefs = preferences(changes.settings.newValue), previous = preferences(changes.settings.oldValue);
+    previous.xResolver !== prefs.xResolver && cleanupResolver(previous.xResolver).catch(() => {
+    }), refreshTargets().catch(() => {
     });
     for (let job of jobs.values())
-      job.source === "reddit" && job.redditComments !== (prefs?.redditComments === !0) && job.ctrl.abort(stop("评论选项已改变，请重新读取")), (!active(prefs, job.source) || !job.admin && !active(prefs, job.target.id)) && job.ctrl.abort(stop("规则已停用"));
+      job.source === "x" && job.xResolver !== prefs.xResolver && job.ctrl.abort(stop("X 解析方式已切换，请重新读取")), job.source === "reddit" && job.redditComments !== (prefs?.redditComments === !0) && job.ctrl.abort(stop("评论选项已改变，请重新读取")), (!active(prefs, job.source) || !job.admin && !active(prefs, job.target.id)) && job.ctrl.abort(stop("规则已停用"));
   });
   chrome.permissions.onRemoved.addListener((permissions) => {
+    if (permissions.origins?.length && permissions.origins.every((o) => tgxOrigins.includes(o))) {
+      for (let job of jobs.values()) job.source === "x" && job.xResolver === "tgx" && job.ctrl.abort(stop("TGX.one 站点权限已移除"));
+      cleanupResolver("tgx").catch(() => {
+      }), notifyPermissions("tgx-revoked");
+      return;
+    }
     refreshTargets().catch(() => {
     });
     let removedPlatforms = targets.filter((t) => t.optional && t.origins.some((o) => permissions.origins?.includes(o))).map((t) => t.id);

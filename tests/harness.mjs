@@ -66,15 +66,15 @@ export async function harness({prod=false,profile='',debug=false,store=false,pro
       const url='https://x.com/demo/status/'+fixtureIds.timeout
       return respond('application/json',JSON.stringify({type:'rich',url,author_name:'示例',html:'<p>短摘要</p><a href="'+url+'">January 2, 2026</a>'}))
     }
-    if (host==='pbs.twimg.com' || host==='video.twimg.com') {
+    if (host==='pbs.twimg.com' || host==='video.twimg.com' || host==='media.tgx.one') {
       if (req.headers['sec-fetch-dest']==='empty') media.push(u.href)
-      if (host==='video.twimg.com') {
+      if (host==='video.twimg.com' || host==='media.tgx.one') {
         videoRequests.push(u.href)
         if (store) return respond('text/plain','Unexpected stream request',400)
       }
       if(u.pathname.includes('not-a-photo')) return respond('image/jpeg','<html>untrusted</html>')
       const image=images[Number(u.pathname.match(/\/media\/demo(\d+)/)?.[1])-1]||jpeg
-      return host.startsWith('video') ? respond('video/mp4',video) : respond('image/jpeg',image)
+      return host!=='pbs.twimg.com' ? respond('video/mp4',video) : respond('image/jpeg',image)
     }
     // Chrome also checks its own updates on startup. Count any request
     // initiated by the extension, as well as our deliberately invalid URL.

@@ -18,6 +18,9 @@ export type Asset = {
   alt?: string
   variants: Variant[]
   thumbnail?: string
+  /** Decoded dimensions of the file offered to the user. */
+  width?: number
+  height?: number
   problem?: string
   /** Total duration in seconds, only when exposed by the post. */
   duration?: number
@@ -34,6 +37,8 @@ export type ContextItem = {
   title?: string
   author?: string
   publishedAt?: string
+  expectedImages?: number
+  resolver?: 'tgx'
   text: string
   quotes: { url: string, author?: string, text: string, label?: '引用帖' | '可见评论' | '转发原文' }[]
   assets: Asset[]
@@ -46,6 +51,7 @@ export type ReadContext = {
   windowId: number
   openUrl?: string
   redditComments?: boolean
+  xResolver?: 'local' | 'tgx'
   signal: AbortSignal
   progress(text: string): void
 }

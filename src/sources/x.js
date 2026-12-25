@@ -1,6 +1,6 @@
 import {normalizeX,xRule} from './x-rule.js'
 import {fetchPublic,fetchMedia,photoCandidates,validateMedia} from '../background/network.js'
-import {fromTab} from '../background/source-tab.js'
+import {fromTab,readTgxTab} from '../background/source-tab.js'
 import {save} from '../background/vault.js'
 import {previewMedia,readVideo} from './x-video.js'
 import {imageThumbnail,stillPoster} from '../background/images.js'
@@ -46,7 +46,7 @@ async function getAsset(raw,index,ctx,budget) {
     for (const url of [...new Set(urls)].slice(0,4)) {
       check(signal)
       try {
-        let blob=await fetchMedia(url,kind,signal,budget.remaining)
+        let blob=await fetchMedia(url,kind,signal,budget.remaining,ctx.xResolver)
         if (import.meta.store && format==='cover') {
           blob=await stillPoster(blob)
           if (blob.size>Math.min(limits.image,budget.remaining)) throw Error('封面超过本地处理上限')
@@ -86,11 +86,13 @@ export const xSource = {
   async extract(url,signal,ctx) {
     const ref=normalizeX(url)
     if (!ref) throw Error('不支持的 X 链接')
-    // Primary path is always the user's current browser session. Never
-    // inspect cookies. Do not fall back on access, login or deletion errors.
-    ctx.progress('正在用当前浏览器的 X 登录态读取原帖')
+    // The selected resolver is exclusive. A local page error must never
+    // disclose the URL to an external service or silently switch routes.
+    const remote=ctx.xResolver==='tgx'
     let data
-    try {
+    if (remote) data=await readTgxTab(ref,ctx)
+    else try {
+      ctx.progress('正在用当前浏览器的 X 登录态读取原帖')
       data=await fromTab(ref,signal,ctx.progress,ctx.windowId)
       if (data.text.endsWith('…')) data.warnings.push('正文以省略号结尾，请核对是否完整')
     } catch(e) {
@@ -106,6 +108,7 @@ export const xSource = {
     check(signal)
     const item={id:ref.id,url:ref.url,text:data.text,author:data.author,publishedAt:data.publishedAt,
       quotes:data.quotes.map(cleanQuote),assets:[],warnings:[...new Set(data.warnings)]}
+    if (remote) item.resolver='tgx'
     const budget={remaining:limits.total}
     for (const [i,raw] of data.media.entries()) {
       check(signal)
