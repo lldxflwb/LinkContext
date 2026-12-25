@@ -10,11 +10,11 @@ export const registerTemplates={
     const target=resolve('templates/target.js')
     const registrations=new Map([
       [resolve('src/shared/registry.js'),[
-        ['[xRule]','[xRule,noteSource]'],
-        ['[chatgptMeta, geminiMeta]','[chatgptMeta, geminiMeta,demoMeta]']
+        ['[xRule,...siteRules]','[xRule,...siteRules,noteSource]'],
+        ['[chatgptMeta, geminiMeta,...moreTargets]','[chatgptMeta, geminiMeta,...moreTargets,demoMeta]']
       ]],
-      [resolve('src/targets/index.js'),[['[chatgpt,gemini]','[chatgpt,gemini,demoTarget]']]],
-      [resolve('src/background/worker.js'),[['[xSource].map','[xSource,noteSource].map']]]
+      [resolve('src/targets/index.js'),[['[chatgpt,gemini,...moreAdapters]','[chatgpt,gemini,...moreAdapters,demoTarget]']]],
+      [resolve('src/background/worker.js'),[['[xSource,...siteSources].map','[xSource,...siteSources,noteSource].map']]]
     ])
     build.onLoad({filter:/\.js$/},async({path})=>{
       if (!registrations.has(path)) return

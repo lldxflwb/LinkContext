@@ -6,7 +6,7 @@ export function visible(node) {
   return style.display!=='none' && style.visibility!=='hidden' && style.opacity!=='0'
 }
 export function usable(node) {
-  return visible(node) && !node.disabled && node.getAttribute('aria-disabled')!=='true' &&
+  return visible(node) && !node.disabled && !node.matches('[disabled],.disabled,.is-disabled,[data-disabled="true"]') && node.getAttribute('aria-disabled')!=='true' &&
     node.getAttribute('aria-busy')!=='true' && getComputedStyle(node).pointerEvents!=='none'
 }
 export function current(rootSelector,editorSelector) {
@@ -22,6 +22,10 @@ export function current(rootSelector,editorSelector) {
 
 const normalize=s=>s.replaceAll('\u00a0',' ').replace(/\r\n?/g,'\n')
 export function snapshot(editor) {
+  if (editor.matches('textarea')) {
+    const text=normalize(editor.value)
+    return {text,anchors:[],version:JSON.stringify([text,[]])}
+  }
   let text=''
   const anchors=[]
   const walk=node=>{
@@ -55,6 +59,27 @@ export async function appendText(ctx,addition,guard,signal,writing) {
   const {editor}=ctx
   const before=snapshot(editor)
   const expected=before.text+addition
+  if (editor.matches('textarea')) {
+    if (editor.disabled || editor.readOnly || (editor.maxLength>=0 && expected.length>editor.maxLength)) throw Error('当前提问框不可写或字数超限')
+    editor.focus({preventScroll:true})
+    guard()
+    writing(true)
+    try {
+      const event={bubbles:true,composed:true,inputType:'insertText',data:addition}
+      if (!editor.dispatchEvent(new InputEvent('beforeinput',{...event,cancelable:true}))) throw Error('网页未允许追加文字')
+      if (editor.value!==before.text) throw Error('草稿已改变，未写入')
+      const setter=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set
+      setter.call(editor,expected)
+      editor.setSelectionRange(expected.length,expected.length)
+      editor.dispatchEvent(new InputEvent('input',event))
+    } finally { writing(false) }
+    for (const ms of [100,220]) {
+      await delay(ms,signal)
+      guard(true)
+      if (snapshot(editor).text!==expected) throw Error('编辑器未完整接受追加内容。请检查草稿或复制资料。')
+    }
+    return snapshot(editor)
+  }
   function caret() {
     editor.focus({preventScroll:true})
     const range=document.createRange()
@@ -111,12 +136,12 @@ export function fileInputs(root,includeDisabled=false) {
   return [...root.querySelectorAll('input[type=file]')].filter(e=>(includeDisabled || !e.matches(':disabled')) && !e.hasAttribute('webkitdirectory') && !e.hasAttribute('capture'))
 }
 export function supports(input,mime) {
-  const ext={'image/png':'.png','image/jpeg':'.jpg','image/webp':'.webp','image/gif':'.gif','text/markdown':'.md',
+  const ext={'image/png':'.png','image/jpeg':'.jpg','image/webp':'.webp','image/gif':'.gif','text/markdown':'.md','application/zip':'.zip',
     ...import.meta.store?{}:{'video/mp4':'.mp4'}}[mime]
   if (import.meta.store && !ext) return false
   return !input.accept || input.accept.split(',').some(x=>{
     const part=x.trim().toLowerCase()
-    return part==='*/*' || part===mime || (part===ext && !!ext) || (part==='.jpeg' && mime==='image/jpeg') || part===mime.split('/')[0]+'/*'
+    return part==='*/*' || part===mime || (mime==='application/zip' && part==='application/x-zip-compressed') || (part===ext && !!ext) || (part==='.jpeg' && mime==='image/jpeg') || part===mime.split('/')[0]+'/*'
   })
 }
 
@@ -126,6 +151,7 @@ export function mediaFields(fields,mime) {
   const score=input=>{
     const list=input.accept.toLowerCase().split(',').map(s=>s.trim()).filter(Boolean)
     if (!list.length) return 0
+    if (mime==='application/zip' && list.some(v=>v==='.zip'||v==='application/zip'||v==='application/x-zip-compressed')) return 4
     if (mime==='text/markdown' && list.includes('.md')) return 3
     const media=import.meta.store ? /^(image\/|video\/|\.(png|webp|jpe?g|gif|heic)$)/ : /^(image\/|video\/|\.(png|webp|jpe?g|gif|mp4|heic|mov)$)/
     if (list.every(t=>media.test(t))) return 3

@@ -1,24 +1,40 @@
 import {getSettings,active,sources,targets,effective} from '../shared/registry.js'
 import {uuid,isId,limits,stop,check,failure} from '../shared/util.js'
 import {xSource} from '../sources/x.js'
+import {siteSources} from '../sources/extract.js'
+import {refreshTargets} from './targets.js'
+import {installShelf,listShelf,removeShelf,hasShelf,copyShelf,keepLocalImage} from './shelf.js'
 import {load,cleanup,purgeExpired,purgeAll,count,receipt,isLive} from './vault.js'
 import {closeStaleTabs,trackSourceTabs} from './source-tab.js'
 
-const extractors=new Map([xSource].map(adapter=>[adapter.id,adapter]))
+const extractors=new Map([xSource,...siteSources].map(adapter=>[adapter.id,adapter]))
 const jobs=new Map()
 const committed=new Set()
 const boot=uuid()
 const options=chrome.runtime.getURL('options/index.html')
 trackSourceTabs()
+installShelf(()=>{
+  notifyPermissions('shelf').catch(()=>{})
+  chrome.runtime.sendMessage({channel:'linkcontext-event',type:'shelf'}).catch(()=>{})
+})
 
-chrome.action.onClicked.addListener(()=>chrome.runtime.openOptionsPage())
+chrome.action.onClicked.addListener(tab=>{
+  const site=!tab.incognito && tab.url?.startsWith('https://') && targets.find(t=>t.match(new URL(tab.url)))
+  if (!site || !Number.isInteger(tab.id)) return chrome.runtime.openOptionsPage()
+  // activeTab covers this single origin until the user closes or leaves it.
+  // Only a site name and tab number travel to the extension's own options.
+  chrome.tabs.create({url:options+'#attach?site='+site.id+'&tab='+tab.id})
+})
 chrome.runtime.onStartup.addListener(()=>purgeAll())
 chrome.runtime.onInstalled.addListener(()=>purgeAll())
+chrome.runtime.onStartup.addListener(()=>refreshTargets())
+chrome.runtime.onInstalled.addListener(()=>refreshTargets())
 chrome.alarms.onAlarm.addListener(async alarm=>{
   if (alarm.name.startsWith('source-cleanup-')) await closeStaleTabs()
   if (alarm.name==='linkcontext-expire') {
     await purgeExpired()
-    if (!jobs.size && !(await count())) {
+    const clips=await listShelf()
+    if (!jobs.size && !clips.length && !(await count())) {
       await chrome.alarms.clear('linkcontext-expire')
       if (!import.meta.store && !jobs.size && await chrome.offscreen.hasDocument()) await chrome.offscreen.closeDocument().catch(()=>{})
     }
@@ -36,6 +52,9 @@ function identity(sender) {
 function checkTarget(ctx,prefs) {
   if (!ctx.admin && !active(prefs,ctx.target.id)) throw Error('当前附加规则已停用')
 }
+async function verifyTarget(c) {
+  if (!c.admin && c.target.optional && !await chrome.permissions.contains({origins:c.target.origins})) throw Error('当前平台未授权')
+}
 function sourceFor(id) {
   const src=sources.find(s=>s.id===id)
   if (!src) throw Error('未注册的获取规则')
@@ -51,9 +70,13 @@ function tell(c,msg) {
 }
 async function read(m,c) {
   if (!isId(m.job)) throw Error('读取任务编号不符')
-  const src=sourceFor(m.source)
-  const ref=src.normalize(m.url)
-  if (!ref || ref.url!==m.url || !src.match(m.url)) throw Error('来源链接无效')
+  const local=m.source==='shelf'
+  if (local && (!isId(m.savedId) || c.admin)) throw Error('暂存编号无效')
+  const src=local?null:sourceFor(m.source)
+  const ref=src?.normalize(m.url)
+  if (!local && (!ref || ref.url!==m.url || !src.match(m.url))) throw Error('来源链接无效')
+  const extra=m.openUrl && src?.normalize(m.openUrl)
+  if (m.openUrl && (!extra?.openUrl || extra.openUrl!==m.openUrl || extra.url!==ref.url || extra.id!==ref.id)) throw Error('分享链接与来源不匹配')
   const key=jobKey(c,m.job)
   if (jobs.has(key) || jobs.size>=12 || [...jobs.values()].filter(e=>e.owner===c.owner).length>=limits.maxLinks) throw Error('读取任务过多，请稍后重试')
   const ctrl=new AbortController()
@@ -63,14 +86,18 @@ async function read(m,c) {
   jobs.set(key,ctx)
   try {
     const prefs=await getSettings()
+    await verifyTarget(c)
+    ctx.openUrl=extra?.openUrl
+    ctx.redditComments=prefs.redditComments
     checkTarget(c,prefs)
-    if (!active(prefs,src.id)) throw Error('获取规则已停用')
-    if (!await allowed(src)) return {permission:true}
+    if (!local && !active(prefs,src.id)) throw Error('获取规则已停用')
+    if (!local && !await allowed(src)) return {permission:true}
     check(signal)
     if (!await chrome.alarms.get('linkcontext-expire')) await chrome.alarms.create('linkcontext-expire',{periodInMinutes:1})
-    const item=await extractors.get(src.id).extract(ref.url,signal,ctx)
+    if (local) ctx.savedId=m.savedId
+    const item=local?await copyShelf(m.savedId,ctx):await extractors.get(src.id).extract(ref.url,signal,ctx)
     check(signal)
-    if (item.id!==ref.id || item.url!==ref.url) throw Error('来源编号不一致')
+    if (!local && (item.id!==ref.id || item.url!==ref.url)) throw Error('来源编号不一致')
     await receipt(ctx)
     check(signal)
     return {item}
@@ -99,14 +126,17 @@ async function preflight(m,c) {
   if (c.admin || !isId(m.action) || !Array.isArray(m.jobs) || m.jobs.length===0 || m.jobs.length>limits.maxLinks) throw Error('操作来源无效')
   const prefs=await getSettings()
   const tab=await chrome.tabs.get(c.tab)
+  await verifyTarget(c)
   checkTarget(c,prefs)
   if (!tab.active || tab.discarded || !c.target.match(new URL(tab.url))) throw Error('已离开当前标签页')
   if (m.auto && effective(prefs,c.target.id).mode!=='auto') throw Error('已切换到确认模式')
   if (m.preference!==effective(prefs,c.target.id).presentation || m.fallbackInline!==prefs.fallbackInline) throw Error('资料附加形式已更改，请重新核对')
   if (m.boot && m.boot!==boot) throw Error('后台已中断。请核对草稿后重试，不会自动重新上传。')
   for (const j of m.jobs) {
-    if (!isId(j.id) || !await isLive(j,c)) throw Error('资料已过期或不属于此页面，请重新读取')
-    if (!active(prefs,j.source) || !await allowed(sourceFor(j.source))) throw Error('获取规则已停用或授权已撤销')
+    if (!isId(j.id) || !await isLive(j,c,prefs)) throw Error('资料已过期或不属于此页面，请重新读取')
+    if (j.source==='shelf') {
+      if (!await hasShelf(j.savedId)) throw Error('暂存资料已移除或过期')
+    } else if (!active(prefs,j.source) || !await allowed(sourceFor(j.source))) throw Error('获取规则已停用或授权已撤销')
   }
   if (m.commit) {
     if (m.boot!==boot || committed.has(m.action)) throw Error('发送操作已失效或重复，请核对对话')
@@ -118,6 +148,14 @@ async function probe(m,c) {
   if (!c.admin) throw Error('仅能从管理页检查')
   const target=targets.find(t=>t.id===m.id)
   if (!target) throw Error('附加规则不存在')
+  if (Number.isInteger(m.tabId)) {
+    const tab=await chrome.tabs.get(m.tabId).catch(()=>null)
+    if (!tab?.url || tab.incognito || !target.match(new URL(tab.url))) throw Error('页面已关闭、跳转或临时授权已结束。请在目标页重新点击扩展图标。')
+    const data=await chrome.scripting.executeScript({target:{tabId:tab.id,frameIds:[0]},files:['probe.js']}).catch(()=>null)
+    const result=data?.[0]?.result
+    if (result?.id!==target.id) throw Error('无法检查此页。请在目标页重新点击扩展图标。')
+    return result
+  }
   const tabs=await chrome.tabs.query({url:target.origins})
   let result
   for (const tab of tabs.sort((a,b)=>b.lastAccessed-a.lastAccessed)) {
@@ -133,7 +171,21 @@ async function probe(m,c) {
   throw Error(tabs.length?'请刷新对应平台页面，待输入框出现后再检查。':'请先在此浏览器中打开 '+target.name+' 的提问页面。')
 }
 async function handle(m,c) {
+  if (['shelf','removeShelf','shelfCount'].includes(m.type)) {
+    checkTarget(c,await getSettings())
+    await verifyTarget(c)
+    if (m.type==='removeShelf') return removeShelf(m.savedId)
+    const rows=await listShelf()
+    return m.type==='shelf'?rows:rows.length
+  }
   switch (m.type) {
+    case 'saveImage':
+      if (!c.admin) throw Error('仅可从管理页暂存本地图片')
+      return keepLocalImage(m.name,m.image)
+    case 'refreshTargets':
+      if (!c.admin) throw Error('仅可在设置页更新平台')
+      await refreshTargets()
+      return true
     case 'read': return read(m,c)
     case 'cancel': return cancel(m,c)
     case 'part': return part(m,c)
@@ -163,16 +215,29 @@ chrome.tabs.onRemoved.addListener(tab=>{
 chrome.storage.onChanged.addListener((changes,area)=>{
   if (area!=='local' || !changes.settings) return
   const prefs=changes.settings.newValue
+  refreshTargets().catch(()=>{})
   for (const job of jobs.values()) {
+    if (job.source==='reddit' && job.redditComments!==(prefs?.redditComments===true)) job.ctrl.abort(stop('评论选项已改变，请重新读取'))
     if (!active(prefs,job.source) || (!job.admin && !active(prefs,job.target.id))) job.ctrl.abort(stop('规则已停用'))
   }
 })
-chrome.permissions.onRemoved.addListener(()=>{
+chrome.permissions.onRemoved.addListener(permissions=>{
+  refreshTargets().catch(()=>{})
+  // Unregistering a script does not stop a copy already running in a tab.
+  // Lost host access can prevent tabs.query from reaching that tab, so
+  // broadcast only the affected platform IDs in a transient local event.
+  const removedPlatforms=targets.filter(t=>t.optional && t.origins.some(o=>permissions.origins?.includes(o))).map(t=>t.id)
+  if (removedPlatforms.length) chrome.storage.local.set({removedPlatforms})
+    .then(()=>chrome.storage.local.remove('removedPlatforms')).catch(()=>{})
   for (const job of jobs.values()) job.ctrl.abort(stop('站点权限已移除'))
-  purgeAll()
+  // A user's explicitly saved shelf is independent of these previews.
+  cleanup('tab',IDBKeyRange.lowerBound(0)).catch(()=>{})
   notifyPermissions('revoked')
 })
-chrome.permissions.onAdded.addListener(()=>notifyPermissions('permission'))
+chrome.permissions.onAdded.addListener(()=>{
+  refreshTargets().catch(()=>{})
+  notifyPermissions('permission')
+})
 
 async function notifyPermissions(type) {
   const tabs=await chrome.tabs.query({url:targets.flatMap(t=>t.origins)})

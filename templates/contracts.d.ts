@@ -5,9 +5,12 @@ export type Rule = {
   scope: string
   version: string
   origins: string[]
+  optional?: boolean
+  home?: string
   purposes?: Record<string,string>
 }
 export type Format = 'original' | 'mp4' | 'frames' | 'cover'
+export type Presentation = 'markdown' | 'inline' | 'zip'
 export type Variant = { format: Format, fileRef: string, mime: string, bytes: number }
 export type Asset = {
   id: string
@@ -20,15 +23,19 @@ export type Asset = {
   duration?: number
   /** A poster URL was present but it did not yield a valid still image. */
   posterUnavailable?: boolean
+  /** Video metadata only, even in the full build. */
+  posterOnly?: boolean
 }
 export type ContextItem = {
   id: string
   url: string
+  /** The verified post behind a short link. */
+  canonical?: string
   title?: string
   author?: string
   publishedAt?: string
   text: string
-  quotes: { url: string, author?: string, text: string }[]
+  quotes: { url: string, author?: string, text: string, label?: '引用帖' | '可见评论' | '转发原文' }[]
   assets: Asset[]
   warnings: string[]
 }
@@ -36,6 +43,9 @@ export type ReadContext = {
   job: string
   owner: string
   tab: number
+  windowId: number
+  openUrl?: string
+  redditComments?: boolean
   signal: AbortSignal
   progress(text: string): void
 }
@@ -45,7 +55,7 @@ export type Source = Rule & {
   placeholder?: string
   description?: string
   match(url: string): boolean
-  normalize(url: string): { id: string, url: string } | null
+  normalize(url: string): { id: string, url: string, openUrl?: string, short?: boolean } | null
   extract(url: string, signal: AbortSignal, ctx: ReadContext): Promise<ContextItem>
 }
 export type Editor = { root: HTMLElement, editor: HTMLElement }
@@ -58,6 +68,7 @@ export type Caps = {
   types: string[]
   disabledTypes?: string[]
   video: Format[]
+  zip?: { maxEntries: number, maxBytes: number, notice: string }
   maxFiles: number
   maxText: number
   maxVideo: number
@@ -78,6 +89,8 @@ export type Attachment = {
   complete: boolean
 }
 export type Target = Rule & {
+  shortcut?: 'mod-enter'
+  maySend?(node: Element): boolean
   match(page: URL | Location): boolean
   findEditor(): Editor | null
   sendButton(ctx: Editor): HTMLElement | null
@@ -90,5 +103,5 @@ export type Target = Rule & {
   prepareSentCheck(): Set<Element>
   sendOnce(ctx: Editor): {requested: boolean}
   verifySent(ctx: Editor, prior: Set<Element>, expected: string, signal: AbortSignal, documentName?:string): Promise<{confirmed:boolean}>
-  inspect(ctx: Editor | null, presentation?: 'markdown' | 'inline', fallbackInline?: boolean): object
+  inspect(ctx: Editor | null, presentation?: Presentation, fallbackInline?: boolean): object
 }

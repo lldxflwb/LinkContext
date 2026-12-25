@@ -1,28 +1,59 @@
 import {sources,targets,preferences,getSettings,effective} from '../shared/registry.js'
-import {el,row,btn,icon,external,select} from '../shared/view.js'
+import {el,row,btn,icon,external,select,ruleIcons} from '../shared/view.js'
 import {rpc,failure,uuid,size,limits} from '../shared/util.js'
 import {download} from '../shared/parts.js'
 import {filename,forms} from '../shared/plan.js'
-import {matchLink} from '../shared/links.js'
+import {sharedLink} from '../shared/links.js'
 import {durationLabel} from '../shared/video-note.js'
 
 const body=document.querySelector('#body')
 const saved=document.querySelector('#saved')
 const savedWrap=saved.closest('.savedWrap')
 const getTab=document.querySelector('#nav-get'),attachTab=document.querySelector('#nav-attach')
+const shelfTab=document.querySelector('#nav-shelf')
+shelfTab.prepend(icon('document',15))
 getTab.prepend(icon('link',15))
 attachTab.prepend(icon('attach',15))
 document.querySelector('#privacy').append(icon('shield',15))
 document.querySelector('#version').textContent=(import.meta.store?'图文版':'完整版')+' · v'+chrome.runtime.getManifest().version
 document.querySelector('#edition-summary').textContent=import.meta.store?
-  '附加原帖文字与图片。遇到视频会标明未附加，并尽量提供静态封面和时长。':
-  '把原帖的文字、图片和视频资料带入提问。'
+  '从链接或右键暂存中选取资料。视频仅附静态封面和提示。':
+  '从链接和右键暂存中选取资料。X 支持视频，其他来源只附封面和提示。'
 document.querySelector('#edition-privacy').textContent=import.meta.store?
   '图文版只请求图片和页面已有的静态封面，读取可用的时长。扩展不请求视频流。X 网页自身可能预加载媒体。主帖超时才尝试 X 的公开摘要。':
   '完整版会请求图片和可用的 MP4，在本机生成取帧拼图。主帖超时才尝试 X 的公开摘要。'
 
 let prefs,saveTimer
 const sessions=new Map(), inputValues=new Map()
+const expanded=new Set()
+let currentCheck
+function checkRequest() {
+  const params=new URLSearchParams(location.hash.split('?')[1]||'')
+  const target=targets.find(t=>t.id===params.get('site'))
+  if (target && /^\d{1,10}$/.test(params.get('tab')||'')) return {id:target.id,tabId:Number(params.get('tab'))}
+}
+function optionalCard(card,rule,granted) {
+  card.dataset.rule=rule.id
+  if (!rule.hosts && !rule.optional) return card
+  const top=card.querySelector('.ruleHead')
+  const rest=row('optionalBody',...[...card.children].filter(n=>n!==top))
+  const change=()=>{
+    const visible=expanded.has(rule.id)
+    rest.hidden=!visible
+    more.setAttribute('aria-expanded',String(visible))
+    more.textContent=visible?'收起':granted?'设置':'授权与设置'
+  }
+  const more=btn('',()=>{
+    if (expanded.has(rule.id)) expanded.delete(rule.id)
+    else expanded.add(rule.id)
+    change()
+  },'link ruleMore')
+  more.setAttribute('aria-label',rule.name+' 授权与设置')
+  top.querySelector('.ruleRight').append(more)
+  card.append(rest)
+  change()
+  return card
+}
 let drawing=0
 const sub=t=>el('p','sub',t)
 const warning=t=>{
@@ -39,7 +70,6 @@ const tierDefs=[
   ['confirm','02 核对','eye','先读取，确认后附加','自动读取，保留预览',import.meta.store?'可选择图片和静态封面，再决定加入草稿或发送。':'可选图或切换视频形式，再决定加入草稿或发送。'],
   ['auto','03 自动','bolt','发送时自动附加','无需再次确认','默认按发送键时读取并附加。资料不全时暂停。']
 ]
-const brandIcons={chatgpt:'chatgpt',gemini:'gemini',x:'x'}
 
 async function save() {
   prefs=preferences(prefs)
@@ -67,11 +97,11 @@ function clearTests() {
 }
 function ruleLogo(r) {
   const box=el('span','logo '+r.id)
-  if (brandIcons[r.id]) box.append(icon(brandIcons[r.id],18))
+  if (ruleIcons[r.id]) box.append(icon(ruleIcons[r.id],19))
   else box.textContent=r.name[0]
   return box
 }
-function header(r,extra) {
+function header(r,extra,granted) {
   const enabled=prefs.enabled[r.id]
   const toggle=btn('',async()=>{
     prefs.enabled[r.id]=!enabled
@@ -87,12 +117,12 @@ function header(r,extra) {
   toggle.setAttribute('aria-label',r.name+' 规则')
   toggle.setAttribute('aria-checked',String(enabled))
   const text=row('info',el('h3','',r.name),el('p','scope',r.scope))
-  const status=el('span','chip'+(enabled?'':' off'),enabled?'已启用':'已停用')
+  const status=enabled && !granted?null:el('span','chip'+(enabled?'':' off'),enabled?'已启用':'已停用')
   return row('ruleHead',row('ruleIdentity',ruleLogo(r),text),row('ruleRight',extra,status,toggle))
 }
 function details(r) {
   const box=el('details','ruleDetails')
-  box.append(el('summary','','查看站点权限与用途'))
+  box.append(el('summary','',r.id==='x'?'查看站点权限与用途':'查看'+r.name+'站点权限与用途'))
   const meta=row('ruleMeta',
     el('span','metaItem','版本 v'+r.version),
     el('span','metaItem','优先级 '+r.priority),
@@ -120,12 +150,12 @@ async function sourceCard(r) {
   grant.disabled=!enabled && !granted
   const authPill=el('span','authPill'+(granted?' ok':''),granted?'已授权':'待授权')
   const note=granted?(r.description||'已允许读取此来源'):'授权后可通过当前浏览器读取此来源'
-  const card=row('ruleCard'+(enabled?'':' is-off'),header(r,authPill))
+  const card=row('ruleCard'+(enabled?'':' is-off'),header(r,authPill,granted))
   card.append(row('permStrip',el('span','sub',note),grant))
   const field=el('input')
   const result=el('div','result')
   const state={id:r.id,result,job:null,reading:false,label:granted?'读取并预览':'授权并读取'}
-  field.type='url'
+  field.type='text'
   field.placeholder=r.placeholder||'粘贴链接'
   field.setAttribute('aria-label',r.inputLabel||'测试 '+r.name+' 链接')
   field.value=inputValues.get(r.id)||''
@@ -133,12 +163,12 @@ async function sourceCard(r) {
   field.addEventListener('input',changed)
   const startTest=async()=>{
     if (state.reading) {clearTest(state);result.replaceChildren(sub('已取消读取。'));return}
-    const ref=matchLink(field.value.trim(),[r])
-    if (!ref) {result.replaceChildren(warning('请填写完整的来源链接'+(r.sampleUrl?'，例如 '+r.sampleUrl:'')));return}
+    const ref=sharedLink(field.value.trim(),r)
+    if (!ref) {result.replaceChildren(warning('请粘贴一条完整的来源链接或分享文案'+(r.sampleUrl?'，例如 '+r.sampleUrl:'')));return}
     if (!granted) {
       const ok=await chrome.permissions.request({origins:r.origins})
       if (!ok) {result.replaceChildren(warning('未授权，未访问来源。'));return}
-      if (sessions.get(r.id)!==state || matchLink(field.value.trim(),[r])?.url!==ref.url) return
+      if (sessions.get(r.id)!==state || sharedLink(field.value.trim(),r)?.url!==ref.url) return
       await render()
       const current=sessions.get(r.id)
       if (current) return readTest(ref,current)
@@ -152,11 +182,20 @@ async function sourceCard(r) {
   field.addEventListener('keydown',e=>{if(e.isTrusted && e.key==='Enter' && !e.isComposing && !check.disabled) startTest()})
   const fill=r.sampleUrl && enabled && btn('填入示例',()=>{field.value=r.sampleUrl;changed();field.focus()},'link')
   result.setAttribute('role','status')
+  if (r.id==='reddit') {
+    const opt=el('input')
+    opt.type='checkbox'
+    opt.checked=prefs.redditComments
+    opt.addEventListener('change',()=>{prefs.redditComments=opt.checked;save()})
+    const group=el('label','commentOpt')
+    group.append(opt,el('span','','附上页面当前排序中前 3 条可见评论（含作者）'))
+    card.append(group)
+  }
   card.append(
-    row('test',row('testHead',el('h4','','测试获取规则'),fill),row('line',field,check),result),
+    row('test',row('testHead',el('h4','',r.id==='x'?'测试获取规则':'测试'+r.name),fill),row('line',field,check),result),
     row('ruleFoot',details(r))
   )
-  return {card,state}
+  return {card:optionalCard(card,r,granted),state}
 }
 async function readTest(ref,state) {
   clearTest(state)
@@ -166,13 +205,13 @@ async function readTest(ref,state) {
   button.textContent='取消读取'
   result.replaceChildren(sub('正在读取…'))
   try {
-    const {item,permission}=await rpc('read',{job:id,source:ref.source,url:ref.url})
+    const {item,permission}=await rpc('read',{job:id,source:ref.source,url:ref.url,openUrl:ref.openUrl})
     if (state.job!==id) return
     if (permission) throw Error('请先授权再读取')
     result.replaceChildren(
-      row('resultHead',el('h3','',item.author || '读取完成'),external(item.url)),
+      row('resultHead',el('h3','',item.author || '读取完成'),external(item.canonical||item.url,'原文')),
       sub([item.publishedAt,item.assets.length+' 项媒体',item.quotes.length+' 条引用'].filter(Boolean).join(' · ')),
-      el('p','resultText',item.text||'（无正文）')
+      el('p','resultText',[item.title,item.text].filter(Boolean).join('\n')||'（无正文）')
     )
     for (const quote of item.quotes) {
       const node=row('quoteBox',row('quoteHead',el('strong','',quote.author||'引用帖'),quote.url&&external(quote.url,'查看引用帖')),el('p','',quote.text))
@@ -189,10 +228,10 @@ async function readTest(ref,state) {
           group.append(img)
         }
         const meta=row('info',el('h4','','媒体 '+(i+1)))
-        if (import.meta.store && asset.kind==='video') {
+        if ((import.meta.store || asset.posterOnly) && asset.kind==='video') {
           const time=durationLabel(asset.duration)
           const label=asset.variants.length?'可附静态封面':asset.posterUnavailable?'封面读取失败，仅附提示':'没有可用封面，仅附提示'
-          meta.append(sub('含视频'+(time?' · '+time:'')+' · '+label+'。图文版无法附加视频。'))
+          meta.append(sub('含视频'+(time?' · '+time:'')+' · '+label+(import.meta.store?'。图文版无法附加视频。':'。此来源不附加视频。')))
         }
         if (asset.alt) {
           const alt=el('details','probeDetails')
@@ -213,7 +252,7 @@ async function readTest(ref,state) {
     }
     for (const t of item.warnings) result.append(warning(t))
     if (!item.warnings.length && !item.assets.some(a=>a.problem)) result.append(el('p','note',
-      import.meta.store && item.assets.some(a=>a.kind==='video')?'附加时会提示 AI 仅根据已提供的文字和图片回答。':'已完成读取，未检测到缺失项。'))
+      item.assets.some(a=>a.kind==='video' && (import.meta.store || a.posterOnly))?'附加时会提示 AI 仅根据已提供的文字和图片回答。':'已完成读取，未检测到缺失项。'))
     result.append(row('resultFoot',btn('清除测试资料',()=>clearTest(state),'link')))
     state.expiry=setTimeout(()=>{
       if (state.job!==id) return
@@ -281,39 +320,61 @@ function sendSettings() {
   wrap.append(presentationSettings())
   return wrap
 }
-function platformCard(t) {
+async function platformCard(t) {
+  const tabId=currentCheck?.id===t.id?currentCheck.tabId:undefined
+  const single=Number.isInteger(tabId)
   const enabled=prefs.enabled[t.id]
+  const granted=!t.optional || await chrome.permissions.contains({origins:t.origins})
   const pref=prefs.overrides[t.id]
   const mode=effective(prefs,t.id)
-  const statePill=el('span','state','当前 · '+mode.label)
-  statePill.dataset.tier=mode.mode
-  const card=row('ruleCard'+(enabled?'':' is-off'),header(t,statePill))
+  const statePill=el('span','state',granted?'当前 · '+mode.label:'待授权')
+  if (granted) statePill.dataset.tier=mode.mode
+  const card=row('ruleCard'+(enabled?'':' is-off'),header(t,statePill,granted))
+  if (t.optional) {
+    const description=el('span','sub',granted?'已授权。首次启用后，请刷新已打开的对话页面。':
+      single?'授权后刷新此平台的提问页即可使用。':'授权后刷新此平台即可使用。也可先在提问页点击扩展图标，进行一次只读检测。')
+    const grant=btn(granted?'移除授权':'授权此平台',async()=>{
+      try {
+        const op=granted?'remove':'request'
+        const ok=await chrome.permissions[op]({origins:t.origins})
+        if (!ok) {description.textContent='权限未更改。';return}
+        await rpc('refreshTargets')
+        render()
+      } catch(e) {description.textContent=failure(e)}
+    },granted?'subtleBtn':'primary')
+    grant.disabled=!enabled && !granted
+    card.append(row('permStrip',description,grant))
+  }
   const config=row('configGroup')
   const custom=el('label','actionLabel')
   custom.append(el('span','fieldTitle','发送方式'),select(t.name+' 发送方式',modes,pref.mode,v=>{pref.mode=v;save()}))
   config.append(custom)
   const format=el('label','actionLabel')
-  format.append(el('span','fieldTitle','资料形式'),select(t.name+' 资料形式',[['inherit','跟随全局'],...presentations],pref.presentation,v=>{pref.presentation=v;save()}))
+  const formats=[['inherit','跟随全局'],...presentations]
+  if (['chatgpt','gemini'].includes(t.id)) formats.push(['zip','ZIP 压缩包'])
+  format.append(el('span','fieldTitle','资料形式'),select(t.name+' 资料形式',formats,pref.presentation,v=>{pref.presentation=v;save()}))
   config.append(format)
   if (mode.mode==='auto') {
     const when=el('label','actionLabel')
     when.append(el('span','fieldTitle','触发时机'),select(t.name+' 触发时机',[['inherit','跟随全局'],...timings],pref.trigger,v=>{pref.trigger=v;save()}))
     config.append(when)
   }
-  const open=external(t.origins[0].slice(0,-1),'打开 '+t.name)
+  const open=external(t.home||t.origins[0].slice(0,-1),'打开 '+t.name)
   const out=el('div','result')
   out.setAttribute('role','status')
-  const check=btn('测试附加规则',async()=>{
+  const check=btn(single?'仅检测此页':'测试附加规则',async()=>{
     check.disabled=true
     out.replaceChildren(sub('正在检查已打开的页面…'))
     try {
-      const data=await rpc('probe',{id:t.id})
+      const data=await rpc('probe',{id:t.id,tabId})
       if (!data.found) {
         out.replaceChildren(warning('没有找到可见的提问框。识别到 '+data.roots+' 个输入区域，请打开对话后重试。'))
+        if (data.structure?.length) out.append(el('p','probeRaw',data.structure.join('\n')))
         return
       }
       const rows=[data.editor+' · '+data.scope+' · 已找到提问框',
         '检测到 '+data.inputs+' 个文件入口。样例方案为'+[...(data.presentation==='inline'?['直接追加正文']:[]),...data.formats].join('、')+'。',
+        ...(data.caps?.zip?[data.caps.types.includes('application/zip')?'文件入口允许选择 ZIP。能否解压取决于当前对话。':'当前文件入口未开放 ZIP。']:[]),
         ...(data.notice?[data.notice]:[]),
         data.button?'已定位发送控件（'+data.button+'）':'当前没有可用的发送按钮。空草稿时部分平台会隐藏它。']
       out.replaceChildren(el('p','resultText',rows.join('\n')))
@@ -325,39 +386,113 @@ function platformCard(t) {
     finally {check.disabled=false}
   },'subtleBtn')
   check.prepend(icon('test',14))
-  check.disabled=!enabled
+  check.disabled=!single && (!enabled || !granted)
+  if (formats.length>3) card.append(row('formatGuide',icon('document',14),info(t.id==='gemini'?
+    '可选 ZIP · 最多 10 项（含文档）、100 MB，包内只放文档和图片。':
+    '可选 ZIP · 资料和图片合为一个文件。当前对话需要具备解压与分析文件的能力。')))
+  if (single) card.append(row('formatGuide',icon('shield',14),info('只读检测刚才的标签页，不查看提问内容，不会新增长期授权。')))
   card.append(
     row('ruleBody',config,row('actions',open,check)),
     out,
     row('ruleFoot',details(t),info('内置样例 · 不改草稿、不上传、不发送'))
   )
-  return card
+  return optionalCard(card,t,granted)
+}
+async function shelfPage() {
+  const rows=await rpc('shelf')
+  const list=row('shelfRows')
+  const msg=el('p','sub')
+  msg.setAttribute('role','status')
+  const choose=el('input')
+  choose.type='file'
+  choose.hidden=true
+  choose.accept='image/png,image/jpeg,image/webp,image/gif,image/avif'
+  choose.setAttribute('aria-label','选择本地图片')
+  const insert=btn('添加图片',()=>choose.click(),'subtleBtn')
+  insert.disabled=rows.length>=8
+  choose.addEventListener('change',async()=>{
+    const file=choose.files[0]
+    if (!file) return
+    try {
+      if (file.size>12*1024*1024) throw Error('图片不能超过 12 MiB')
+      const reader=new FileReader()
+      const image=await new Promise((resolve,reject)=>{
+        reader.onload=()=>resolve(reader.result)
+        reader.onerror=()=>reject(Error('无法读取图片'))
+        reader.readAsDataURL(file)
+      })
+      await rpc('saveImage',{name:file.name,image})
+      await render()
+    } catch(e) {msg.textContent=failure(e)}
+    choose.value=''
+  })
+  const clear=btn('清空暂存',async()=>{
+    if (clear.textContent!=='确认清空') {
+      clear.textContent='确认清空'
+      setTimeout(()=>{clear.textContent='清空暂存'},3500)
+      return
+    }
+    await rpc('removeShelf',{savedId:'all'})
+  },'link')
+  clear.disabled=!rows.length
+  for (const r of rows) {
+    const item=row('savedItem')
+    const mark=el('span','savedMark')
+    if (r.thumb?.startsWith('data:image/jpeg;base64,')) {
+      const img=el('img')
+      img.src=r.thumb
+      img.alt=''
+      mark.append(img)
+    } else mark.append(icon(r.kind==='网页正文'?'document':'text',19))
+    const by=[r.kind,r.url?new URL(r.url).hostname:'本机图片',r.bytes?size(r.bytes):'',Math.max(1,Math.ceil((r.expires-Date.now())/60000))+' 分钟后清理'].filter(Boolean)
+    const details=row('savedCopy',el('h3','',r.title||r.kind),info(by.join(' · ')),r.excerpt && sub(r.excerpt))
+    const remove=btn('移除',()=>rpc('removeShelf',{savedId:r.id}),'link')
+    item.append(mark,details,remove)
+    list.append(item)
+  }
+  if (!rows.length) list.append(row('shelfEmpty',icon('document',25),el('h3','','还没有暂存资料'),sub('在网页空白处、选中文字或图片上右键，选择 LinkContext 的暂存操作。')))
+  return [
+    row('sectionHead',el('h2','','本机暂存 · '+rows.length+' / 8'),info('每项保留 15 分钟')),
+    row('ruleCard',row('shelfToolbar',sub('在任一已启用的 AI 提问框旁点「暂存」，按顺序勾选要附加的资料。'),insert,choose),list,
+      row('ruleFoot',info('仅本次浏览器会话 · 不会自动加入对话'),clear)),msg]
 }
 async function render() {
   clearTests()
   const seq=++drawing
-  const isAttach=location.hash==='#attach'
-  for (const [tab,on] of [[getTab,!isAttach],[attachTab,isAttach]]) {
+  const isAttach=location.hash.split('?')[0]==='#attach'
+  const request=isAttach?checkRequest():null
+  const focus=request && (request.id!==currentCheck?.id || request.tabId!==currentCheck?.tabId)
+  currentCheck=request
+  if (focus) expanded.add(request.id)
+  const isShelf=location.hash==='#shelf'
+  for (const [tab,on] of [[getTab,!isAttach && !isShelf],[shelfTab,isShelf],[attachTab,isAttach]]) {
     if (on) tab.setAttribute('aria-current','page')
     else tab.removeAttribute('aria-current')
   }
-  if (isAttach) {
+  if (isShelf) {
+    const view=await shelfPage().catch(e=>[warning(failure(e))])
+    if (seq===drawing) body.replaceChildren(...view)
+  } else if (isAttach) {
+    const cards=await Promise.all(targets.map(platformCard))
+    if (seq!==drawing) return
     body.replaceChildren(
       sendSettings(),
       row('sectionHead',el('h2','','平台规则'),info(targets.length+' 个对话平台')),
-      ...targets.map(platformCard)
+      ...cards
     )
+    if (focus) cards.find(card=>card.dataset.rule===request.id)?.scrollIntoView({block:'center'})
   } else {
     const cards=await Promise.all(sources.map(sourceCard))
     if (seq!==drawing) return
     for (const {state} of cards) sessions.set(state.id,state)
     body.replaceChildren(
-      row('sectionHead',el('h2','','来源规则'),info('自动识别 · 按来源去重')),
+      row('sectionHead',el('h2','','来源规则'),info(sources.length+' 个来源 · 单独授权')),
       ...cards.map(({card})=>card)
     )
   }
 }
 chrome.runtime.onMessage.addListener((msg,sender)=>{
+  if (sender.id===chrome.runtime.id && !sender.tab && msg?.channel==='linkcontext-event' && msg.type==='shelf' && location.hash==='#shelf') render()
   if (sender.id!==chrome.runtime.id || sender.tab || msg?.channel!=='linkcontext-event' || msg.type!=='progress') return
   for (const state of sessions.values()) {
     if (state.reading && state.job===msg.job) state.result.replaceChildren(sub(msg.message))

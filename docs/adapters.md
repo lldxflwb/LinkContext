@@ -7,13 +7,14 @@
 | 位置 | 职责 |
 | --- | --- |
 | `src/shared/registry.js` | 规则元信息、优先级、偏好、全局与平台覆盖。优先级相等时按注册顺序处理。 |
-| `src/shared/links.js` | 本地 URL 识别、富文本去重、过滤已有引用块。 |
+| `src/shared/links.js` | 本地 URL 识别、分享文案、富文本去重、过滤已有引用块。 |
 | `src/shared/plan.js` | 将统一资料、平台能力和用户选择组成正文、附件清单以及问题列表。 |
 | `src/shared/references.js` | 转义外部原文，生成引用区或合并的 Markdown 文档及相对文件引用。 |
-| `src/sources/` | X 链接规范化、提取器、只读取指定主帖的页面函数。 |
-| `src/background/` | 消息鉴权、来源标签、媒体校验、文件库、发送前检查。 |
-| `src/offscreen/` | 图片缩略图、视频解码和带时间戳的取帧图。 |
-| `src/targets/` | 平台元信息、选择器、读写和核对操作。 |
+| `src/shared/zip.js`、`parts.js` | 校验固定文件清单，分块读临时文件，在本机生成文档和 ZIP。 |
+| `src/sources/` | X 专用读取器。其他来源的地址、隔离页面函数和提取器分别见 `sites.js`、`page.js`、`extract.js`。 |
+| `src/background/` | 消息鉴权、来源标签、媒体校验、文件库和发送前检查。`targets.js` 管理动态脚本，`shelf.js` 管理暂存与右键菜单。 |
+| `src/offscreen/` | 完整版 X 视频解码和带时间戳的取帧图。静态图片由 `background/images.js` 在本机处理。 |
+| `src/targets/` | 平台元信息、选择器、读写和核对操作。可选平台在 `more-meta.js` 和 `more.js` 登记。`probe.js` 为只读检测入口。 |
 | `src/content/controller.js`、`delivery.js` | 用户手势、工作模式、取消、单次发送与回执。只有 delivery 调用目标的 sendOnce。 |
 | `src/content/drafts.js` | 仅在当前编辑器内核对已附加的文档和媒体。文件被移除或恢复旧稿时防止自动重复。 |
 | `src/content/panel.*`、`src/options/` | 隔离的提问旁预览与管理页。 |
@@ -25,7 +26,7 @@
 
 esbuild 在编译时确定 `import.meta.store`。图文版的入口不包含离屏页面，打包器还会检查依赖图和每个归档文件。新增来源或平台时，分别核对两个版本的来源权限、附件格式、设置文案和测试。不要让远程内容、页面或用户偏好决定是否载入另一版本的代码。
 
-图文版的 `kind: 'video'` 表示识别到视频，仅允许一个格式为 `cover` 的静态图片变体或空数组。可选的 `duration` 是已确认的总秒数，与原始页面文本分开。策略层按来源写入未附加视频的说明，不把版本限制记为上传失败。选中的文件仍须核对真实上传结果。完整版的 MP4 获取与拼图调用位于 [x-video.js](../src/sources/x-video.js)。
+图文版的 `kind: 'video'` 表示识别到视频，仅允许一个格式为 `cover` 的静态图片变体或空数组。新来源的视频项在两个版本都带 `posterOnly: true`。可选的 `duration` 是已确认的总秒数，与原始页面文本分开。策略层按来源写入未附加视频的说明。选中的文件仍须核对真实上传结果。完整版的 MP4 获取与拼图调用位于 [x-video.js](../src/sources/x-video.js)。
 
 ## 新增获取端
 
@@ -34,12 +35,18 @@ esbuild 在编译时确定 `import.meta.store`。图文版的入口不包含离�
 3. 需要媒体时为该来源编写固定地址、主机、路径、体积、MIME 和签名校验。将校验后的 Blob 交给 `src/background/vault.js` 的 `save`。只返回分配到的 variant。缺失附件也保留对应的 Asset，variants 可为空，并填写 problem。截断和限制在 warnings 里说明。不要让 AI 页面指定任意请求地址。
 4. 将元信息加入 `src/shared/registry.js` 的 sources，把实现加入 `src/background/worker.js` 的 extractors。需要联网时同步更新清单的 optional_host_permissions 和 connect-src。为来源设置 `sampleUrl`、`inputLabel`、`placeholder`、`description` 和按域名索引的 `purposes`。管理页自动为每条来源建立独立的输入框、进度和取消操作。配置缺省时使用通用标签。
 
+使用现有通用流程时，向 [sites.js](../src/sources/sites.js) 添加允许的站点、路径与图片域名，并在 [page.js](../src/sources/page.js) 中实现指定正文容器的读取。不要从页面执行脚本文本。公用注册表、提取器列表和图文版可选域名会派生自这份定义。基础 manifest 仍须同步更新，构建会检查两者是否一致。
+
+需要分享参数的页面单独返回 `openUrl`。后台重新规范化并验证其编号与 `url` 相同，只将它用于本机打开来源。短链必须解析到本站支持的确定地址，成功后把最终地址写入 `canonical`。附件计划对已解析的重复链接去重，按最先选用的条目生成文档。来自同一页面的独立暂存选区不会合并。
+
 ## 新增附加端
 
-1. 参考 [目标元信息](../templates/target-meta.js) 和 [目标实现](../templates/target.js)。元信息独立于 DOM 代码，方便后台和管理页使用。元信息注册到 `src/shared/registry.js` 的 targets，实现注册到 `src/targets/index.js`，在清单中添加对应目标主机和内容脚本范围。
+1. 参考 [目标元信息](../templates/target-meta.js) 和 [目标实现](../templates/target.js)。元信息独立于 DOM 代码，方便后台和管理页使用。新可选平台优先加入 moreTargets 与 moreAdapters，并补充清单的可选主机。后台按用户授权动态注册，切勿为可选平台额外注册常驻脚本。
 2. 定位可见的唯一活动编辑器。所有上传和发送选择器限定在该提问区域。使用编辑器的输入事务，写入前确认选区，写入后回读完整内容。保留原链接、富文本和已有附件。
 3. 报告文本、MIME、数量和大小限制。按实际页面配置视频格式顺序。若页面不能可靠拦截发送或无法核对回执，报告 `send: false`。未验证就绪的项目阻止提交。
 4. 不能直接从适配器发起任务或根据内容选择发送方式。每次发送请求前必须验证标签页、站点、页面实例、对话、提问框、草稿与已存在附件。发送请求最多一次，只有新出现的用户消息与预期内容一致才报告成功。结果不明时等待用户核对。
+
+只读检测使用相同的适配器，但不会创建控制器或读取输入框内容。管理页指定标签时，后台再次核对当前站点并仅在顶层隔离环境执行随包的 `probe.js`。未授权的网页只能借助用户在该页点击扩展图标后形成的临时权限。普通点击检查已授权的站点则使用已经加载的内容脚本。
 
 ## 文档与能力判定
 
@@ -47,6 +54,12 @@ esbuild 在编译时确定 `import.meta.store`。图文版的入口不包含离�
 
 获取规则无需生成 Markdown。调度器根据 `presentation`、`fallbackInline` 和现场能力决定使用文档或正文。文档内容由已选资料生成，在交付阶段本机构造 UTF-8 File，来源适配器不能用媒体变体伪造资料文档。确认后的能力变化会暂停。拒绝上传、超限、权限不足或资料不全不触发自动回退。文档模式的发送回执还会检查新消息中能否识别对应文件名。
 
+ZIP 需要目标同时声明 `caps.zip` 与可用的 `application/zip` 文件入口。当前仅对 ChatGPT 和 Gemini 提供。包内文档固定命名为 `context.md`，文件来自同一份已检查的附件计划。压缩前以文档和图片原始大小加 ZIP 目录开销核对上限。已存在附件只影响外层命名及数量，不改动内部相对链接。ZIP 和 Markdown 遵循同一套文件名与发送回执检查。
+
+## 暂存边界
+
+右键读取的资料由后台保存在本机会话和单独的图片作用域。当前编辑器默认只请求数量，打开选择页后才请求标题、摘要与缩略图。确认选择的 ID 由后台兑换成当前标签页和文档专用的临时文件引用。提交前再次验证暂存仍存在且未过期。管理页不能发起聊天提交。
+
 ## 验证适配器独立性
 
-执行 `npm test`。测试构建通过 [临时注册](../tests/register-templates.mjs) 加入模板，两个正式目标适配器都能附加示例笔记。模板目标也能在一次提问中按顺序合并 X 和示例笔记。测试域名和模板不会进入交付的运行包。
+执行 `npm test`。测试构建通过 [临时注册](../tests/register-templates.mjs) 加入模板，ChatGPT 和 Gemini 都能附加示例笔记。模板目标也能按顺序合并 X 和示例笔记。新增站点的两版测试在 [platforms.mjs](../tests/platforms.mjs)。测试域名、临时右键触发入口和模板不会进入交付的运行包。

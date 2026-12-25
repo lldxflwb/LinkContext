@@ -1,7 +1,9 @@
+import {localZip} from './zip.js'
 import {limits,check,rpc} from './util.js'
 
 export async function readFile(spec,signal,progress) {
   check(signal)
+  if (spec.format==='zip') return localZip(spec,readFile,signal,progress)
   if (spec.format==='markdown') {
     if (spec.mime!=='text/markdown' || !/^context(?:-\d+)?\.md$/.test(spec.name) ||
         typeof spec.content!=='string' || !spec.content || spec.bytes>limits.document) throw Error('资料文档无效或过大')

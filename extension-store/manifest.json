@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "LinkContext · 图文版",
   "short_name": "LinkContext",
-  "description": "把 X / Twitter 帖子的文字和图片附到 ChatGPT 或 Gemini。视频仅显示提示、可用的静态封面与时长。默认点击后读取。",
-  "version": "1.2.0",
+  "description": "把文章、帖子、代码与选中资料附到 AI 对话。支持 Markdown、ZIP 或直接追加正文。视频仅提供静态封面和提示，默认点击后读取。",
+  "version": "2.0.0",
   "minimum_chrome_version": "120",
   "icons": {
     "16": "icons/16.png",
@@ -14,7 +14,9 @@
   "permissions": [
     "storage",
     "scripting",
-    "alarms"
+    "alarms",
+    "activeTab",
+    "contextMenus"
   ],
   "host_permissions": [
     "https://chatgpt.com/*",
@@ -23,7 +25,69 @@
   "optional_host_permissions": [
     "https://publish.x.com/*",
     "https://x.com/*",
-    "https://pbs.twimg.com/*"
+    "https://pbs.twimg.com/*",
+    "https://github.com/*",
+    "https://raw.githubusercontent.com/*",
+    "https://user-images.githubusercontent.com/*",
+    "https://private-user-images.githubusercontent.com/*",
+    "https://api.github.com/*",
+    "https://mp.weixin.qq.com/*",
+    "https://mmbiz.qpic.cn/*",
+    "https://mmbiz.qlogo.cn/*",
+    "https://mmbiz.qpic.com/*",
+    "https://www.zhihu.com/*",
+    "https://zhihu.com/*",
+    "https://zhuanlan.zhihu.com/*",
+    "https://*.zhimg.com/*",
+    "https://www.xiaohongshu.com/*",
+    "https://xiaohongshu.com/*",
+    "https://xhslink.com/*",
+    "https://www.xhslink.com/*",
+    "https://*.xhscdn.com/*",
+    "https://www.douyin.com/*",
+    "https://douyin.com/*",
+    "https://v.douyin.com/*",
+    "https://www.iesdouyin.com/*",
+    "https://iesdouyin.com/*",
+    "https://*.douyinpic.com/*",
+    "https://*.byteimg.com/*",
+    "https://*.douyincdn.com/*",
+    "https://www.bilibili.com/*",
+    "https://bilibili.com/*",
+    "https://m.bilibili.com/*",
+    "https://b23.tv/*",
+    "https://*.hdslb.com/*",
+    "https://www.youtube.com/*",
+    "https://m.youtube.com/*",
+    "https://youtube.com/*",
+    "https://youtu.be/*",
+    "https://i.ytimg.com/*",
+    "https://i1.ytimg.com/*",
+    "https://i2.ytimg.com/*",
+    "https://i3.ytimg.com/*",
+    "https://i4.ytimg.com/*",
+    "https://www.reddit.com/*",
+    "https://reddit.com/*",
+    "https://old.reddit.com/*",
+    "https://redd.it/*",
+    "https://i.redd.it/*",
+    "https://preview.redd.it/*",
+    "https://external-preview.redd.it/*",
+    "https://weibo.com/*",
+    "https://www.weibo.com/*",
+    "https://m.weibo.cn/*",
+    "https://weibo.cn/*",
+    "https://*.sinaimg.cn/*",
+    "https://www.kimi.com/*",
+    "https://kimi.com/*",
+    "https://kimi.moonshot.cn/*",
+    "https://chat.deepseek.com/*",
+    "https://www.doubao.com/*",
+    "https://doubao.com/*",
+    "https://grok.com/*",
+    "https://www.grok.com/*",
+    "https://aistudio.google.com/*",
+    "https://claude.ai/*"
   ],
   "background": {
     "service_worker": "worker.js"
@@ -46,6 +110,6 @@
     "default_title": "LinkContext · 管理获取与附加规则"
   },
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; img-src 'self' blob: data:; media-src 'none'; connect-src https://publish.x.com https://pbs.twimg.com"
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; img-src 'self' blob: data:; media-src 'none'; connect-src https://publish.x.com https://pbs.twimg.com https://api.github.com https://raw.githubusercontent.com https://user-images.githubusercontent.com https://private-user-images.githubusercontent.com https://github.com https://mmbiz.qpic.cn https://mmbiz.qlogo.cn https://mmbiz.qpic.com https://*.zhimg.com https://*.xhscdn.com https://*.douyinpic.com https://*.byteimg.com https://*.douyincdn.com https://*.hdslb.com https://i.ytimg.com https://i1.ytimg.com https://i2.ytimg.com https://i3.ytimg.com https://i4.ytimg.com https://i.redd.it https://preview.redd.it https://external-preview.redd.it https://*.sinaimg.cn"
   }
 }

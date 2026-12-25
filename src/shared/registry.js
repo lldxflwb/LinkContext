@@ -1,6 +1,8 @@
 import { xRule } from '../sources/x-rule.js'
 import { chatgptMeta } from '../targets/chatgpt-meta.js'
 import { geminiMeta } from '../targets/gemini-meta.js'
+import {siteRules} from '../sources/sites.js'
+import {moreTargets} from '../targets/more-meta.js'
 
 export function ordered(rules) {
   const ids = new Set()
@@ -12,8 +14,8 @@ export function ordered(rules) {
   return [...rules].sort((a,b) => b.priority - a.priority)
 }
 
-export const sources = ordered([xRule])
-export const targets = ordered([chatgptMeta, geminiMeta])
+export const sources = ordered([xRule,...siteRules])
+export const targets = ordered([chatgptMeta, geminiMeta,...moreTargets])
 export const active = (prefs, id) => prefs?.enabled?.[id] !== false
 
 export function preferences(raw) {
@@ -23,6 +25,7 @@ export function preferences(raw) {
     global: mode(raw?.global),
     trigger: timing(raw?.trigger),
     presentation: raw?.presentation==='inline' ? 'inline' : 'markdown',
+    redditComments: raw?.redditComments===true,
     fallbackInline: raw?.fallbackInline!==false,
     enabled: Object.fromEntries([...sources,...targets].map(r=>[r.id, active(raw,r.id)])),
     overrides: Object.fromEntries(targets.map(({id})=>{
@@ -30,7 +33,7 @@ export function preferences(raw) {
       return [id, {
         mode: ['ask','confirm','auto'].includes(entry?.mode) ? entry.mode : 'inherit',
         trigger: ['send','paste'].includes(entry?.trigger) ? entry.trigger : 'inherit',
-        presentation: ['inline','markdown'].includes(entry?.presentation) ? entry.presentation : 'inherit'
+        presentation: ['inline','markdown'].includes(entry?.presentation) || (entry?.presentation==='zip' && ['chatgpt','gemini'].includes(id)) ? entry.presentation : 'inherit'
       }]
     }))
   }
@@ -40,7 +43,7 @@ export function effective(prefs,id) {
   const local = prefs.overrides[id]
   const mode = ['ask','confirm','auto'].includes(local?.mode) ? local.mode : prefs.global
   const trigger = local?.trigger === 'send' || local?.trigger === 'paste' ? local.trigger : prefs.trigger
-  const presentation = ['inline','markdown'].includes(local?.presentation) ? local.presentation : prefs.presentation
+  const presentation = ['inline','markdown','zip'].includes(local?.presentation) ? local.presentation : prefs.presentation
   return {
     mode, trigger, presentation, fallbackInline:prefs.fallbackInline,
     label: mode === 'ask' ? '仅提示' : mode === 'confirm' ? '先读后确认' : trigger === 'paste' ? '粘贴后自动发送' : '发送时自动附加'

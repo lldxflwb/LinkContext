@@ -97,7 +97,7 @@ export class Delivery {
   async fence(commit=false) {
     this.guard()
     const res=await rpc('preflight',{action:this.id,auto:this.auto,commit,boot:this.boot,preference:this.preference,fallbackInline:this.fallbackInline,
-      jobs:this.plan.selected.map(e=>({id:e.job,source:e.source}))})
+      jobs:this.plan.selected.map(e=>({id:e.job,source:e.source,savedId:e.savedId}))})
     this.guard()
     if (res.action!==this.id || (this.boot && res.boot!==this.boot)) throw Error('后台处理已中断，请重新核对')
     this.boot=res.boot

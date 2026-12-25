@@ -10,7 +10,7 @@ import sharp from 'sharp'
 import {sourceDocument,fixtureIds} from './fixtures/x.mjs'
 import {buildOptions} from '../tools/editions.mjs'
 
-export async function harness({prod=false,profile='',debug=false,store=false,prodDir=resolve(store?'extension-store':'extension'),templatePanel=false,scale=1,documentFor=sourceDocument,images=[]}={}) {
+export async function harness({prod=false,profile='',debug=false,store=false,prodDir=resolve(store?'extension-store':'extension'),templatePanel=false,scale=1,documentFor=sourceDocument,images=[],route,manual=false}={}) {
   const root=resolve('.work')
   await mkdir(root,{recursive:true})
   const dir=prod?prodDir:await mkdtemp(root+'/fixture-extension-')
@@ -23,6 +23,7 @@ export async function harness({prod=false,profile='',debug=false,store=false,pro
     delete manifest.optional_host_permissions
     await writeFile(dir+'/manifest.json',JSON.stringify(manifest))
     const entryPoints={content:'src/content/index.js',worker:'src/background/worker.js'}
+    if (manual) entryPoints.worker='tests/fixtures/worker.mjs'
     if (templatePanel) entryPoints['options/index']='src/options/index.js'
     await build({...buildOptions(store,true),entryPoints,outdir:dir,plugins:[registerTemplates]})
   }
@@ -46,6 +47,13 @@ export async function harness({prod=false,profile='',debug=false,store=false,pro
     const host=u.hostname
     const respond=(type,bytes,status=200)=>{res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','Access-Control-Allow-Origin':'*'});res.end(bytes)}
     if(u.pathname==='/favicon.ico') return respond('text/plain','',204)
+    const extra=route?.(u,req)
+    if (extra?.location) {
+      res.writeHead(302,{Location:extra.location})
+      res.end()
+      return
+    }
+    if (extra) return respond(extra.type||'text/html; charset=utf-8',extra.body||jpeg,extra.status||200)
     if(host==='chatgpt.com'||host==='gemini.google.com'||host==='chat.example.org') return respond('text/html; charset=utf-8',html)
     if(host==='x.com') {
       const id=u.pathname.split('/').at(-1)

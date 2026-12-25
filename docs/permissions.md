@@ -1,41 +1,54 @@
 # 权限与数据生命周期
 
-图文版和完整版为两个独立的 Manifest V3 构建。只应同时启用其中一个。查看[图文版清单](../extension-store/manifest.json)、[完整版清单](../extension/manifest.json)及[图文版隐私说明](store/privacy.md)。
+[图文版清单](../extension-store/manifest.json) 和 [完整版清单](../extension/manifest.json) 对应两个独立的 Manifest V3 构建。同一 Chrome 配置只开启一个版本。另见[图文版隐私说明](store/privacy.md)和[各来源处理方式](platforms.md)。
 
 ## 安装时
 
 | 声明 | 用途 |
 | --- | --- |
-| `https://chatgpt.com/*`、`https://gemini.google.com/*` | 两项附加规则默认开启。隔离的顶层内容脚本在 document_start 注册，在当前输入区域识别链接、显示提示、写入草稿和核对附件。管理页可查询这两个站点已打开的标签页做只读检查。 |
-| `storage` | 本机偏好写入 storage.local。临时原帖标签的编号、目标编号和过期时间放在 storage.session，便于异常退出后回收。 |
-| `scripting` | 只向扩展自己新建的 X 原帖标签注入随包提供的读取函数。按状态链接核对主帖，必要时核对主帖图片组件中的图片地址与说明。只有完整版会查询对应播放器的 MP4 变体。 |
-| `offscreen`（仅完整版） | 在本机不可见的扩展文档中通过 Blob、video 和 canvas 生成缩略图与时间戳拼图，视频保持静音。 |
-| `alarms` | 回收超时的文件或中断后仍属扩展的临时标签。没有定时读取、上传或发送功能。 |
+| `https://chatgpt.com/*`、`https://gemini.google.com/*` | 在顶层网页的当前提问框识别链接，显示预览，按用户选择写入草稿、交付附件、核对发送状态。管理页可以查询这两个站点的标签页做只读检查。 |
+| `storage` | `storage.local` 保存这个浏览器配置的偏好。`storage.session` 记录临时来源标签及用户主动暂存的资料，便于选择和清理。 |
+| `scripting` | 在扩展新建的来源页读取指定内容，按用户选择注册附加平台，在临时授权的标签页执行只读检查或手动暂存。代码随包提供。 |
+| `activeTab` | 用户在对话页点击扩展图标后可选择「仅检测此页」，或在普通网页右键临时读取选区、正文或图片。页面操作不自动授予长期站点权限。 |
+| `contextMenus` | 为普通 HTTP、HTTPS 网页提供「暂存网页正文」「暂存选中文字」「暂存选中图片」右键入口。 |
+| `alarms` | 清理过期文件或中断后仍属于扩展的临时标签。没有计划读取和定时发送功能。 |
+| `offscreen`（仅完整版） | 在本机离屏扩展文档内用视频文件生成带时间戳的拼图。 |
+
+扩展不申请全站常驻访问、浏览记录、Cookie、调试器、网络拦截或下载管理权限。无后台云服务、遥测、远程脚本或广告。主机权限是浏览器授予的访问范围，扩展另用规则限制实际操作的页面、路径和数据类型。
 
 ## 点击授权后
 
-| 可选站点 | 访问目的 |
+「获取」按来源申请相关主域名、常用分享入口与配图域名。来源默认可在提问框里被识别。尚未授权时不会访问原站。可以单独移除授权，关闭获取规则也会释放不再需要的来源权限。
+
+| 来源 | 页面与其他访问范围 |
 | --- | --- |
-| `https://x.com/*` | 借助当前 Chrome 个人资料已登录的浏览器打开主帖。Twitter 旧链接会先规范为 X 链接。用户接管、固定或跳离的标签不会被强制关闭。 |
-| `https://pbs.twimg.com/*` | 下载来自目标主帖的图片和视频封面。优先尝试原尺寸。 |
-| `https://video.twimg.com/*`（仅完整版） | 仅取目标帖播放器提供的 MP4 变体。 |
-| `https://publish.x.com/*` | 仅在本机主帖加载超时时，以帖子编号请求 X 自己的公开摘要。摘要始终带警告，缺失内容需人工处理。 |
+| X / Twitter | `x.com` 定位主帖，`pbs.twimg.com` 请求图片和静态封面。仅主帖超时时用 `publish.x.com` 尝试公开摘要。只有完整版申请 `video.twimg.com`。 |
+| GitHub | `github.com` 的仓库、Issue、PR 和文件。`api.github.com` 在网页不完整时尝试公开读取。`raw.githubusercontent.com`、`user-images.githubusercontent.com`、`private-user-images.githubusercontent.com` 和指定的 GitHub 附件路径只用于配图。 |
+| 微信公众号 | `mp.weixin.qq.com` 文章及 `mmbiz.qpic.cn`、`mmbiz.qlogo.cn`、`mmbiz.qpic.com` 图片。 |
+| 知乎 | `zhihu.com` 的主站、www、专栏和 `*.zhimg.com` 配图。 |
+| 小红书 | `xiaohongshu.com`、`xhslink.com` 及 www 别名和 `*.xhscdn.com` 图片。 |
+| 抖音 | `douyin.com`、`www.douyin.com`、`v.douyin.com`、`iesdouyin.com` 及 www 别名，配图来自 `*.douyinpic.com`、`*.byteimg.com`、`*.douyincdn.com`。 |
+| 哔哩哔哩 | `bilibili.com` 的主站、www、移动站，`b23.tv` 短链和 `*.hdslb.com` 配图。 |
+| YouTube | `youtube.com` 的主站、www、移动站，`youtu.be` 分享链接和 `i.ytimg.com`、`i1.ytimg.com` 至 `i4.ytimg.com` 静态图。 |
+| Reddit | `reddit.com` 的主站、www、old 版与 `redd.it`。图片限 `i.redd.it`、`preview.redd.it` 和 `external-preview.redd.it`。 |
+| 微博 | `weibo.com`、`www.weibo.com`、`weibo.cn`、`m.weibo.cn` 与 `*.sinaimg.cn` 配图。 |
 
-在「获取」里可以撤销授权。停用获取规则会移除不再需要的来源授权。关闭某一平台规则后，该平台的内容脚本停止处理输入。主机权限仍列在清单中，可在 Chrome 的扩展详情中管理。扩展没有申请全站访问、浏览记录、Cookie、调试器、网络拦截或下载管理权限。
+「附加」中可按平台授权 Kimi（`www.kimi.com`、`kimi.com`、`kimi.moonshot.cn`）、DeepSeek（`chat.deepseek.com`）、豆包（`www.doubao.com`、`doubao.com`）、Grok（`grok.com`、`www.grok.com`）、Google AI Studio（`aistudio.google.com`）和 Claude（`claude.ai`）。新平台仅在授权并启用后注册内容脚本。首次授权后请刷新相应标签。停用会停止处理并注销该站点的动态脚本。移除授权会让该平台中已经运行的内容脚本结束工作。
 
-## 图文版的视频边界
+## 本机处理与交付
 
-扩展从目标主帖的页面结构识别视频，读取播放器已有的总时长或明确标为时长的文字。静态封面仅使用页面已提供、通过域名和图片校验的地址。后台用图片 API 和 OffscreenCanvas 输出单张静态 JPEG，不创建离屏文档。无可用时长时不猜测，无可用封面时不尝试获取视频。选中封面但平台拒收时仍暂停。
+1. 默认只在当前提问框识别支持的地址。确认模式在识别后读取，自动模式按所选时机读取。不会把完整问题、对话或其他链接发给来源网站。读取原文会在浏览器中产生网站访问记录，网站可以按它的政策处理这次访问。
+2. 浏览器在临时非激活页面中使用当前登录态。扩展不提取登录 Cookie、密码或令牌。小红书链接中的分享参数只供打开原文使用，不作为规范引用。原本粘贴到提问框的文字，包括网址参数，由用户自行检查。若用户接管、固定或导航离开临时页，扩展停止读取并保留该页。
+3. 后台请求原站图片、公开 API 及完整版 X 文件时使用 HTTPS、无凭据、不自动跟随重定向，另检查域名、路径、类型、文件头与体积。图文版只识别视频存在与否、静态封面和可用时长。其扩展页面禁止加载媒体流。来源网页自己仍可能预加载媒体。
+4. 右键操作只处理用户指定的当前普通网页，跳过隐身窗口、子框架和编辑区。暂存的通用网页出处去掉查询和片段。图片优先取当前页面已展示的静态图，跨域时只有原服务器允许才会无凭据重试所选图片。无法读取时可使用本机图片选择器。不会截取整屏或读取系统剪贴板。
+5. 提问、预览、Markdown 和 ZIP 在内存处理。来源正文逐行引用和转义，文件名由扩展生成。用户输入可能包含私人内容，请核对原文和附件。仅预览不会触发上传。点击加入草稿就可能将文件交给当前平台。取消或撤销授权都无法撤回已交付的内容。
+6. 发送前验证提问框、草稿、来源、文件、当前标签与任务有效期。文件分批交付，每次核对一个。总共只发起一次提交请求。对话中未出现可匹配的新用户消息时，提示核对，不自动重发。
 
-图文版的扩展页面禁止加载媒体流。扩展不拦截 X 网页自己的请求，原站预加载和浏览器缓存由原站与 Chrome 管理。图片和封面仍需考虑访问和分享授权。
+## 保存与清理
 
-## 数据流
+- 站点规则、发送偏好、附加形式和评论开关保存在本机。授权由 Chrome 管理。只读检测向设置页传递平台和临时标签编号，显示控件类型和结构，未将提问内容加入诊断。
+- 普通来源的文字和预览在当前页面内存中。图片、视频及任务记录存放在扩展专用 IndexedDB，按 384 KiB 分块传输，绑定标签页、页面实例和任务。任务结束、取消、对应标签关闭、权限撤销或过期时清理。
+- 手动暂存是独立的本机资料区。`storage.session` 最多存 8 项标题、出处、正文或选文、缩略图与文件引用。图片文件在独立的临时作用域。跨页只显示数量，主动打开后可查看摘要与选择资料。用户可以在「暂存」中逐项移除或清空。
+- 每项临时资料最多有效 15 分钟，过期后拒绝读取。后台按分钟清扫，休眠时物理清理可能推迟。重启浏览器或重装扩展清空临时状态。已下载的文件、剪贴板、浏览记录、原站草稿和已提交内容需要分别管理。
 
-1. 默认只在提问框中识别链接。不向来源发送完整问题、文字选区、聊天记录或其他站点的链接。
-2. 读取时只处理规范化的受支持网址。跨域文件请求要求 HTTPS、准确主机、限定路径、合法响应类型、文件签名和体积。请求不携带登录凭据、不跟随重定向。登录态由浏览器在实际打开 X 页面时使用。X 站点本身可能记录这次浏览。
-3. 正文和预览保存在当前页面内存。图片、视频等大文件放在扩展自身的临时 IndexedDB 中，按 384 KiB 分块传输。引用绑定读取任务、标签和页面实例，过期后拒绝访问。临时文件最长有效期 15 分钟，过期清扫按分钟运行。关闭标签、结束任务或撤销来源授权时清理。休眠后可恢复有效预览，发送任务不会从存储中恢复执行。
-4. Markdown 在当前页面的隔离环境用来源资料生成，仅驻留内存，不含原提问、登录信息、临时文件引用或媒体下载地址。预览按纯文本显示。用户选择附加后，平台可能立即收到文件。扩展先核对媒体，再交付与预览相同的文档。采用直接追加正文时先确认编辑器接受引用，随后核对文件，最后补充清单。仅在当前编辑器内暂记已附加资料的编号和文件标识，避免重复处理。
-5. 只有符合本地模式与本次操作授权的调度器才能请求发送。用户主动复制或下载的副本、浏览器历史及原站已接收的资料由用户和对应软件管理。
-6. 运行时无遥测，无额外云后端，无远程脚本。来源文本逐行引用和转义。网页数据不参与选择发送模式。插件不记录对话历史、完整问题、账号凭据或媒体临时地址。
-
-实现参考 Chrome 的 [可选权限](https://developer.chrome.com/docs/extensions/reference/api/permissions)、[内容脚本隔离](https://developer.chrome.com/docs/extensions/develop/concepts/content-scripts)、[Service Worker 生命周期](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle)、[离屏文档](https://developer.chrome.com/docs/extensions/reference/api/offscreen) 与 [远程代码限制](https://developer.chrome.com/docs/extensions/develop/migrate/remote-hosted-code)。公开摘要格式参考 [X oEmbed 文档](https://docs.x.com/x-for-websites/oembed-api)。
+实现参考 Chrome 的 [可选权限](https://developer.chrome.com/docs/extensions/reference/api/permissions)、[activeTab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab)、[右键菜单](https://developer.chrome.com/docs/extensions/reference/api/contextMenus)、[脚本注册](https://developer.chrome.com/docs/extensions/reference/api/scripting)、[内容脚本隔离](https://developer.chrome.com/docs/extensions/develop/concepts/content-scripts) 与 [扩展存储](https://developer.chrome.com/docs/extensions/reference/api/storage)。

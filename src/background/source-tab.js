@@ -2,11 +2,25 @@ import {check,delay,stop} from '../shared/util.js'
 import {normalizeX} from '../sources/x-rule.js'
 import {validateMedia} from './network.js'
 import {readArticle,playerSources,renderedPhoto} from '../sources/x-dom.js'
+import {siteFor} from '../sources/sites.js'
+import {readPage} from '../sources/page.js'
 
 const temp=new Map()
 const tag=id=>'source-'+id
 function samePost(url,id) {
   return url?.startsWith('https://x.com/') && normalizeX(url)?.id===id
+}
+function destination(url,state) {
+  if (!state.source) return samePost(url,state.id)
+  const next=url?.startsWith('https://') && siteFor(state.source)?.normalize(url)
+  if (!next) return false
+  if (state.resolved) return next.id===state.resolved
+  if (next.id===state.id) return true
+  if (state.short && !next.short) {
+    state.resolved=next.id
+    return true
+  }
+  return false
 }
 function taken(tabId) {
   const state=temp.get(tabId)
@@ -18,7 +32,7 @@ export function trackSourceTabs() {
   chrome.tabs.onActivated.addListener(({tabId})=>taken(tabId))
   chrome.tabs.onUpdated.addListener((id,change)=>{
     const state=temp.get(id)
-    if (state && ((change.url && !samePost(change.url,state.id)) || change.pinned===true)) taken(id)
+    if (state && ((change.url && !destination(change.url,state)) || change.pinned===true)) taken(id)
   })
   chrome.tabs.onRemoved.addListener(id=>taken(id))
 }
@@ -28,7 +42,7 @@ async function closeIfOwned(tabId,id) {
     const tab=await chrome.tabs.get(tabId)
     const record=(await chrome.storage.session.get(tag(tabId)))[tag(tabId)]
     if (!record || record.id!==id || tab.active || tab.pinned || tab.highlighted || temp.get(tabId)?.taken) return
-    if (!samePost(tab.pendingUrl||tab.url,id)) return
+    if (!destination(tab.pendingUrl||tab.url,temp.get(tabId)||record)) return
     await chrome.tabs.remove(tabId)
   } catch { /* A tab closed by the user no longer belongs to us. */ }
   finally {
@@ -42,6 +56,60 @@ export async function closeStaleTabs() {
   for (const [key,entry] of Object.entries(records)) {
     if (key.startsWith('source-') && entry.expires<=Date.now()) await closeIfOwned(Number(key.slice(7)),entry.id)
   }
+}
+
+// A short URL may resolve to one recognized post on the same platform.
+// After that first redirect we pin its identity for the rest of the read.
+export async function readSiteTab(site,ref,ctx) {
+  const {signal,progress,windowId}=ctx
+  const url=ref.openUrl||ref.url
+  check(signal)
+  if (!url.startsWith('https://') || site.normalize(url)?.id!==ref.id) throw Error('来源链接不匹配')
+  const tab=await chrome.tabs.create({windowId,url,active:false})
+  const record={id:ref.id,source:site.id,short:!!ref.short,expires:Date.now()+45000}
+  const state={...record,taken:tab.active}
+  temp.set(tab.id,state)
+  try {
+    await chrome.storage.session.set({[tag(tab.id)]:record})
+    await chrome.alarms.create('source-cleanup-'+tab.id,{when:record.expires+1000})
+    const start=Date.now()
+    let last='',since=0,pinned=false
+    progress('正在用当前浏览器读取'+site.name)
+    while (Date.now()-start<20000) {
+      await delay(350,signal)
+      const current=await chrome.tabs.get(tab.id).catch(()=>null)
+      if (!current || state.taken || current.active || current.pinned || current.highlighted) {
+        taken(tab.id)
+        throw stop('来源页面已关闭、跳转或由你接管')
+      }
+      if (current.pendingUrl || !current.url || current.url==='about:blank') continue
+      if (!destination(current.url,state)) throw Error('来源已跳转，请核对登录状态和内容链接')
+      const route=site.normalize(current.url)
+      if (route.short) continue
+      if (state.resolved && !pinned) {
+        pinned=true
+        await chrome.storage.session.set({[tag(tab.id)]:{...record,resolved:state.resolved}})
+      }
+      const [reply]=await chrome.scripting.executeScript({target:{tabId:tab.id,frameIds:[0]},func:readPage,
+        args:[site.id,{...route,href:current.url},ctx.redditComments===true]}).catch(()=>[])
+      check(signal)
+      if (state.taken) throw stop('已离开来源页')
+      const data=reply?.result
+      if (data?.state==='restricted' || data?.state==='private') throw Error('页面受限、需要登录或为私有内容，请直接在原网页选择有权分享的资料')
+      const identity=data?.identity && site.normalize(data.identity)
+      if (data?.state==='mismatch' || (identity && !identity.short && ['xhs','douyin','youtube','reddit'].includes(site.id) && identity.id!==route.id)) {
+        throw Error('来源内容编号与链接不一致，未读取其他帖子')
+      }
+      if (data?.state==='incomplete' && Date.now()-start>4200) break
+      if (data?.state!=='ready') continue
+      const fingerprint=JSON.stringify(data)
+      if (fingerprint!==last) {last=fingerprint;since=Date.now();continue}
+      const wait=data.warnings.length?3000:['xhs','douyin','wechat'].includes(site.id)?1550:900
+      if (Date.now()-since<wait) continue
+      return {...data,canonical:route.url}
+    }
+    throw Object.assign(Error('没有取得可核对的'+site.name+'正文。请检查登录状态，或从原网页右键暂存。'),{code:'page-incomplete'})
+  } finally {await closeIfOwned(tab.id,ref.id)}
 }
 
 export async function fromTab(ref,signal,progress=()=>{},windowId) {

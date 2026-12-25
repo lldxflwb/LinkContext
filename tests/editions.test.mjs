@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile,readdir} from 'node:fs/promises'
 import {build} from 'esbuild'
-import {buildOptions,checkStoreFile,filesFor,storeManifest} from '../tools/editions.mjs'
+import {buildOptions,checkStoreFile,filesFor,storeManifest,newOrigins} from '../tools/editions.mjs'
 import {durationLabel,videoNote} from '../src/shared/video-note.js'
 import {fetchMedia} from '../src/background/network.js'
 
@@ -26,9 +26,10 @@ test('图文版清单和加载目录仅提供本版的最小权限与资源',asy
   const full=JSON.parse(await readFile('extension/manifest.json'))
   const m=JSON.parse(await readFile('extension-store/manifest.json'))
   assert.deepEqual(m,storeManifest(full))
-  assert.deepEqual(m.permissions,['storage','scripting','alarms'])
-  assert.deepEqual(m.optional_host_permissions,['https://publish.x.com/*','https://x.com/*','https://pbs.twimg.com/*'])
-  assert.deepEqual(m.optional_host_permissions,store.xRule.origins)
+  assert.deepEqual(m.permissions,['storage','scripting','alarms','activeTab','contextMenus'])
+  assert.deepEqual(m.optional_host_permissions,['https://publish.x.com/*','https://x.com/*','https://pbs.twimg.com/*',...newOrigins])
+  assert.deepEqual(m.optional_host_permissions,[...store.xRule.origins,...newOrigins])
+  assert.ok(!m.optional_host_permissions.some(p=>p.includes('video.twimg.com') || p.includes('tgx.one')))
   assert.match(m.content_security_policy.extension_pages,/media-src 'none'/)
   const entries=await readdir('extension-store',{recursive:true,withFileTypes:true})
   const files=entries.filter(f=>f.isFile() && f.name!=='.DS_Store' && !f.parentPath.includes('_metadata'))

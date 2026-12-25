@@ -13,7 +13,7 @@ export function normalizeX(value) {
 export const imageOrigins=['https://publish.x.com/*','https://x.com/*','https://pbs.twimg.com/*']
 
 export const xRule = {
-  id: 'x', name: 'X / Twitter', version: '1.2.0', priority: 100,
+  id: 'x', name: 'X / Twitter', version: '2.0.0', priority: 100,
   scope: 'x.com、twitter.com · /用户名/status/数字 和 /i/web/status/数字',
   origins: import.meta.store ? imageOrigins : [...imageOrigins,'https://video.twimg.com/*'],
   sampleUrl: 'https://x.com/jack/status/20',

@@ -16,7 +16,7 @@
   var imageOrigins = ["https://publish.x.com/*", "https://x.com/*", "https://pbs.twimg.com/*"], xRule = {
     id: "x",
     name: "X / Twitter",
-    version: "1.2.0",
+    version: "2.0.0",
     priority: 100,
     scope: "x.com、twitter.com · /用户名/status/数字 和 /i/web/status/数字",
     origins: imageOrigins,
@@ -37,7 +37,7 @@
   var chatgptMeta = {
     id: "chatgpt",
     name: "ChatGPT",
-    version: "1.2.0",
+    version: "2.0.0",
     priority: 100,
     scope: "chatgpt.com · 当前对话输入框",
     origins: ["https://chatgpt.com/*"],
@@ -48,12 +48,222 @@
   var geminiMeta = {
     id: "gemini",
     name: "Gemini",
-    version: "1.2.0",
+    version: "2.0.0",
     priority: 100,
     scope: "gemini.google.com · 当前对话输入框",
     origins: ["https://gemini.google.com/*"],
     match: (page) => page.origin === "https://gemini.google.com"
   };
+
+  // src/sources/sites.js
+  var match = (id, url, attributes = {}) => ({ id, url, ...attributes }), base = (host, path) => "https://" + host + path, sites = [
+    {
+      id: "github",
+      name: "GitHub",
+      hosts: ["github.com"],
+      api: ["api.github.com"],
+      images: ["raw.githubusercontent.com", "user-images.githubusercontent.com", "private-user-images.githubusercontent.com", "github.com"],
+      scope: "仓库 README、Issue、Pull Request、文件与行号",
+      sampleUrl: "https://github.com/lldxflwb/LinkContext",
+      parse(u, p) {
+        let route = p.match(/^\/([a-z0-9][a-z0-9-]{0,38})\/([a-z0-9_.-]{1,100})(?:\/(.+))?$/i);
+        if (!route || /^(?:settings|orgs|users|topics|marketplace|apps|features|search|login|notifications|sponsors|collections|events|trending|discussions|organizations|codespaces|security|account|site|explore)$/i.test(route[1])) return;
+        let repo = route[1] + "/" + route[2].replace(/\.git$/i, "");
+        if (/\/\.{0,2}$/.test(repo)) return;
+        let path = route[3] || "", url = "https://github.com/" + repo, key = repo.toLowerCase();
+        if (!path) return match(key, url, { kind: "readme", repo });
+        let thread = path.match(/^(issues|pull)\/([1-9]\d{0,14})(?:\/(?:files|commits|checks))?$/);
+        if (thread) {
+          let kind = thread[1], num = thread[2];
+          return match(key + "/" + kind + "/" + num, url + "/" + kind + "/" + num, { kind, repo, num });
+        }
+        if (!path.match(/^blob\/([^/]+)\/(.+)$/) || path.length > 1200 || /%2f|%5c|%00|%0[ad]|\/\//i.test(path)) return;
+        let parts;
+        try {
+          parts = path.split("/").map(decodeURIComponent);
+        } catch {
+          return;
+        }
+        if (parts.some((s) => !s || /[\0-\x1f\\]/.test(s) || s === ".." || s === ".")) return;
+        let lines = u.hash.match(/^#L([1-9]\d{0,6})(?:-L?([1-9]\d{0,6}))?$/);
+        if (/^#L\d/.test(u.hash) && !lines) return;
+        let range = lines ? [Number(lines[1]), Number(lines[2] || lines[1])] : null;
+        if (range && range[1] < range[0]) return;
+        let suffix = "/" + path + (lines ? lines[0] : "");
+        return match(key + suffix, url + suffix, { kind: "blob", repo, branch: parts[1], path: parts.slice(2).join("/"), range });
+      }
+    },
+    {
+      id: "wechat",
+      name: "微信公众号",
+      hosts: ["mp.weixin.qq.com"],
+      images: ["mmbiz.qpic.cn", "mmbiz.qlogo.cn", "mmbiz.qpic.com"],
+      scope: "单篇文章、作者、正文和原文配图",
+      parse(u, p) {
+        let m = p.match(/^\/s\/([\w-]{6,92})$/);
+        if (m) return match(m[1], base(u.host, p));
+        if (p !== "/s") return;
+        let q = new URLSearchParams();
+        for (let k of ["__biz", "mid", "idx", "sn"]) {
+          let v = u.searchParams.get(k);
+          if (!v || !(/^(mid|idx)$/.test(k) ? /^\d{1,32}$/ : /^[\w+=/-]{1,160}$/).test(v)) return;
+          q.set(k, v);
+        }
+        return match(q.toString(), base(u.host, "/s?" + q));
+      }
+    },
+    {
+      id: "zhihu",
+      name: "知乎",
+      hosts: ["www.zhihu.com", "zhihu.com", "zhuanlan.zhihu.com"],
+      images: ["*.zhimg.com"],
+      scope: "问题、指定回答和专栏文章",
+      parse(u, p) {
+        let article = u.host === "zhuanlan.zhihu.com", m = p.match(article ? /^\/p\/(\d{1,32})$/ : /^\/question\/(\d{1,32})(?:\/answer\/(\d{1,32}))?$/);
+        if (m) return match(p, base(article ? u.host : "www.zhihu.com", p), { kind: article ? "article" : m[2] ? "answer" : "question", num: m[2] || m[1] });
+      }
+    },
+    {
+      id: "xhs",
+      name: "小红书",
+      hosts: ["www.xiaohongshu.com", "xiaohongshu.com", "xhslink.com", "www.xhslink.com"],
+      images: ["*.xhscdn.com"],
+      scope: "分享文案、笔记与有序图集 · 支持 xhslink.com",
+      parse(u, p) {
+        if (u.host.endsWith("xhslink.com")) return short(u, p, /^\/(?:[a-zA-Z0-9_-]{1,16}\/)?[\w-]{3,100}$/);
+        let m = p.match(/^\/(?:explore|discovery\/item|user\/profile\/[a-z0-9]{16,40})\/([a-z0-9]{16,40})$/i);
+        if (!m) return;
+        let url = base("www.xiaohongshu.com", "/explore/" + m[1]), open = new URL(url);
+        for (let key of ["xsec_token", "xsec_source"]) {
+          let v = u.searchParams.get(key)?.replaceAll(" ", "+");
+          v && /^[a-zA-Z0-9_+=/.-]{1,1024}$/.test(v) && open.searchParams.set(key, v);
+        }
+        return match(m[1], url, { openUrl: open.href });
+      }
+    },
+    {
+      id: "douyin",
+      name: "抖音",
+      hosts: ["www.douyin.com", "douyin.com", "v.douyin.com", "www.iesdouyin.com", "iesdouyin.com"],
+      images: ["*.douyinpic.com", "*.byteimg.com", "*.douyincdn.com"],
+      scope: "作品、图文和短链 · 支持 v.douyin.com",
+      parse(u, p) {
+        if (u.host === "v.douyin.com") return short(u, p, /^\/[\w-]{3,80}$/);
+        let m = p.match(/^\/(?:share\/)?(note|video)\/(\d{5,32})$/), modal = /^(?:|\/discover|\/recommend|\/jingxuan|\/user\/[\w-]+)$/.test(p) ? u.searchParams.get("modal_id") : null, id = m?.[2] || modal;
+        if (!/^\d{5,32}$/.test(id || "")) return;
+        let kind = m?.[1] || "video";
+        return match(id, base("www.douyin.com", "/" + kind + "/" + id), { kind });
+      }
+    },
+    {
+      id: "bilibili",
+      name: "哔哩哔哩",
+      hosts: ["www.bilibili.com", "bilibili.com", "m.bilibili.com", "b23.tv"],
+      images: ["*.hdslb.com"],
+      scope: "BV / av、b23.tv、分 P 与专栏 · 视频仅附封面和简介",
+      parse(u, p) {
+        if (u.host === "b23.tv") return short(u, p, /^\/[\w-]{3,80}$/);
+        let m = p.match(/^\/(video\/(BV[a-zA-Z0-9]{10}|av\d{1,22})|read\/(cv\d{1,22}))$/);
+        if (!m) return;
+        let part = u.searchParams.get("p"), suffix = m[2] && /^[1-9]\d{0,3}$/.test(part || "") && part !== "1" ? "?p=" + part : "";
+        return match((m[2] || m[3]) + suffix, base("www.bilibili.com", p + suffix), { kind: m[2] ? "video" : "article" });
+      }
+    },
+    {
+      id: "youtube",
+      name: "YouTube",
+      hosts: ["www.youtube.com", "m.youtube.com", "youtube.com", "youtu.be"],
+      images: ["i.ytimg.com", "i1.ytimg.com", "i2.ytimg.com", "i3.ytimg.com", "i4.ytimg.com"],
+      scope: "视频、Shorts 与直播回放 · 简介、时长和封面",
+      parse(u, p) {
+        let id = u.host === "youtu.be" ? p.slice(1) : p === "/watch" ? u.searchParams.get("v") : p.match(/^\/(?:shorts|live|embed)\/([\w-]+)$/)?.[1];
+        if (/^[\w-]{11}$/.test(id || "")) return match(id, base("www.youtube.com", "/watch?v=" + id), { kind: "video" });
+      }
+    },
+    {
+      id: "reddit",
+      name: "Reddit",
+      hosts: ["www.reddit.com", "reddit.com", "old.reddit.com", "redd.it"],
+      images: ["i.redd.it", "preview.redd.it", "external-preview.redd.it"],
+      scope: "主帖、图集与可选的前 3 条可见评论",
+      parse(u, p) {
+        let m = p.match(u.host === "redd.it" ? /^\/([a-z0-9]{4,15})$/i : /^\/(?:r\/[\w-]{1,40}\/)?comments\/([a-z0-9]{4,15})(?:\/[^/]+){0,2}$/i);
+        if (m) return match(m[1].toLowerCase(), base("www.reddit.com", "/comments/" + m[1].toLowerCase() + "/"));
+      }
+    },
+    {
+      id: "weibo",
+      name: "微博",
+      hosts: ["weibo.com", "www.weibo.com", "m.weibo.cn", "weibo.cn"],
+      images: ["*.sinaimg.cn"],
+      scope: "微博正文、配图、转发原文与移动分享链接",
+      parse(u, p) {
+        let status = p.match(/^\/(?:detail|status)\/([a-zA-Z0-9]{6,32})$/), desktop = p.match(/^\/(\d{3,22})\/([a-zA-Z0-9]{6,32})$/);
+        if (desktop) return match(desktop[2], base("weibo.com", p));
+        if (status) return match(status[1], base("m.weibo.cn", "/detail/" + status[1]));
+      }
+    }
+  ];
+  function short(u, p, pattern) {
+    if (pattern.test(p)) return match("share:" + p, base(u.host, p + "/"), { short: !0 });
+  }
+  function safePage(value) {
+    if (typeof value != "string" || value.length > 4096 || /[\0-\x1f\\]/.test(value)) return null;
+    try {
+      let u = new URL(value);
+      return /^https?:$/.test(u.protocol) && !u.username && !u.password && !u.port ? u : null;
+    } catch {
+      return null;
+    }
+  }
+  var origin = (h) => "https://" + h + "/*", siteRules = sites.map(({ id, name, scope, hosts, images, api = [], parse, sampleUrl }) => {
+    let normalize = (value) => {
+      let u = safePage(value);
+      return !u || !hosts.includes(u.hostname) ? null : parse(u, u.pathname.replace(/\/+$/, "")) || null;
+    };
+    return {
+      id,
+      name,
+      scope,
+      version: "2.0.0",
+      priority: 80,
+      hosts,
+      images,
+      normalize,
+      match: (value) => !!normalize(value),
+      sampleUrl,
+      placeholder: "粘贴" + name + "链接或分享文案",
+      inputLabel: "测试" + name + "链接",
+      description: "在本机读取" + name + "的指定内容，按需获取图片",
+      origins: [...hosts, ...images, ...api].map(origin).filter((v, i, a) => a.indexOf(v) === i),
+      purposes: Object.fromEntries([
+        ...hosts.map((h) => [h, "在本机核对指定内容或分享短链"]),
+        ...images.filter((h) => !hosts.includes(h)).map((h) => [h, "仅取原文配图或静态封面"]),
+        ...api.map((h) => [h, "查询公开仓库的说明、议题、合并请求或文件"])
+      ])
+    };
+  });
+  var imageHosts = [...new Set(sites.flatMap((s) => s.images))];
+
+  // src/targets/more-meta.js
+  var sites2 = [
+    ["kimi", "Kimi", ["www.kimi.com", "kimi.com", "kimi.moonshot.cn"], "https://www.kimi.com/"],
+    ["deepseek", "DeepSeek", ["chat.deepseek.com"], "https://chat.deepseek.com/"],
+    ["doubao", "豆包", ["www.doubao.com", "doubao.com"], "https://www.doubao.com/chat/"],
+    ["grok", "Grok", ["grok.com", "www.grok.com"], "https://grok.com/"],
+    ["aistudio", "Google AI Studio", ["aistudio.google.com"], "https://aistudio.google.com/prompts/new_chat"],
+    ["claude", "Claude", ["claude.ai"], "https://claude.ai/new"]
+  ], moreTargets = sites2.map(([id, name, hosts, home]) => ({
+    id,
+    name,
+    home,
+    scope: hosts[0] + " · 当前提问框",
+    priority: 80,
+    version: "2.0.0",
+    optional: !0,
+    origins: hosts.map((h) => "https://" + h + "/*"),
+    match: (page) => page.protocol === "https:" && !page.port && hosts.includes(page.hostname) && !/^\/(?:(?:auth|login|logout|signup|register|settings|account|billing|feedback|privacy|help|support)(?:\/|$))/i.test(page.pathname)
+  }));
 
   // src/shared/registry.js
   function ordered(rules) {
@@ -64,13 +274,14 @@
     }
     return [...rules].sort((a, b) => b.priority - a.priority);
   }
-  var sources = ordered([xRule]), targets = ordered([chatgptMeta, geminiMeta]), active = (prefs2, id) => prefs2?.enabled?.[id] !== !1;
+  var sources = ordered([xRule, ...siteRules]), targets = ordered([chatgptMeta, geminiMeta, ...moreTargets]), active = (prefs2, id) => prefs2?.enabled?.[id] !== !1;
   function preferences(raw) {
     let mode = (v) => ["confirm", "auto"].includes(v) ? v : "ask", timing = (v) => v === "paste" ? "paste" : "send";
     return {
       global: mode(raw?.global),
       trigger: timing(raw?.trigger),
       presentation: raw?.presentation === "inline" ? "inline" : "markdown",
+      redditComments: raw?.redditComments === !0,
       fallbackInline: raw?.fallbackInline !== !1,
       enabled: Object.fromEntries([...sources, ...targets].map((r) => [r.id, active(raw, r.id)])),
       overrides: Object.fromEntries(targets.map(({ id }) => {
@@ -78,13 +289,13 @@
         return [id, {
           mode: ["ask", "confirm", "auto"].includes(entry?.mode) ? entry.mode : "inherit",
           trigger: ["send", "paste"].includes(entry?.trigger) ? entry.trigger : "inherit",
-          presentation: ["inline", "markdown"].includes(entry?.presentation) ? entry.presentation : "inherit"
+          presentation: ["inline", "markdown"].includes(entry?.presentation) || entry?.presentation === "zip" && ["chatgpt", "gemini"].includes(id) ? entry.presentation : "inherit"
         }];
       }))
     };
   }
   function effective(prefs2, id) {
-    let local = prefs2.overrides[id], mode = ["ask", "confirm", "auto"].includes(local?.mode) ? local.mode : prefs2.global, trigger = local?.trigger === "send" || local?.trigger === "paste" ? local.trigger : prefs2.trigger, presentation = ["inline", "markdown"].includes(local?.presentation) ? local.presentation : prefs2.presentation;
+    let local = prefs2.overrides[id], mode = ["ask", "confirm", "auto"].includes(local?.mode) ? local.mode : prefs2.global, trigger = local?.trigger === "send" || local?.trigger === "paste" ? local.trigger : prefs2.trigger, presentation = ["inline", "markdown", "zip"].includes(local?.presentation) ? local.presentation : prefs2.presentation;
     return {
       mode,
       trigger,
@@ -113,6 +324,21 @@
     }), b;
   }
   var glyphs = {
+    code: "m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16",
+    article: "M5 3h12v14.5a3 3 0 1 0 6 0V9h-6M5 3v5H2v9.5a3 3 0 0 0 3 3h15M7 11h6m-6 4h4M8 7h5",
+    question: "M20 12a8 8 0 0 1-8 8H4l1.8-3.5A8 8 0 1 1 20 12ZM9.5 9.5a2.5 2.5 0 1 1 3.8 2.1Q12 12.3 12 13.5M12 16h.01",
+    gallery: "M7 3h12a2 2 0 0 1 2 2v12H7ZM3 7v14h14M7 14l5-5 4 4 2-2 3 3M16.5 7h.1",
+    mobile: "M8 2.5h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2Zm3 6 4 3-4 3ZM11 18h2",
+    display: "M5 6h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm3-4 4 4 4-4M8 12v2m8-2v2",
+    play: "M5 5h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3Zm5 4 5 3-5 3Z",
+    conversation: "M4 3h11a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9l-5 3v-3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm17 6v12l-5-3h-5M6 8h7",
+    broadcast: "M6 16a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM4 8a8 8 0 0 1 8 8M4 3a13 13 0 0 1 13 13M17 4a17 17 0 0 1 5 12",
+    letterK: "M6 4v16M18 4 6 16m5-5 7 9M19.5 3h1",
+    waves: "M3 9q3-6 9 0t9 0M3 15q3-6 9 0t9 0",
+    bubble: "M21 11a9 8 0 0 1-9 8H9l-5 2 1-5A9 8 0 1 1 21 11ZM9 10v2m6-2v2",
+    orbit: "M20 9a8.5 8.5 0 1 1-5-5m6-2L4 20M12 12l9-10",
+    studio: "M12 3 5 16a3 3 0 0 0 2.7 4.4h8.6A3 3 0 0 0 19 16ZM8 14h8M20 3v5m-2.5-2.5h5",
+    rays: "M12 2v20M2 12h20M5 5l14 14M5 19 19 5M8 3l8 18M3 8l18 8M3 16l18-8M8 21l8-18",
     document: "M13.5 3H6a1.5 1.5 0 0 0-1.5 1.5v15A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5V9L13.5 3Zm0 0v6h6M8.5 13h7m-7 3.5h5",
     text: "M4 6h16M4 12h16M4 18h10",
     link: "M9.5 14.5l5-5M7.5 10.6l-2.7 2.7a4.1 4.1 0 0 0 5.8 5.8l2.7-2.7M10.6 7.5l2.7-2.7a4.1 4.1 0 0 1 5.8 5.8l-2.7 2.7",
@@ -146,6 +372,26 @@
       { d: "M12 4.3a7.7 7.7 0 1 0 0 15.4 7.7 7.7 0 0 0 0-15.4Z", w: 1.65 },
       { d: "M9.2 10.4 16.8 6.1M12 8.8l7.6 4.3M14.8 10.4V19M14.8 13.6 7.2 17.9M12 15.2 4.4 10.9M9.2 13.6V5", w: 1.5 }
     ]
+  }, ruleIcons = {
+    x: "x",
+    github: "code",
+    wechat: "article",
+    zhihu: "question",
+    xhs: "gallery",
+    douyin: "mobile",
+    bilibili: "display",
+    youtube: "play",
+    reddit: "conversation",
+    weibo: "broadcast",
+    chatgpt: "chatgpt",
+    gemini: "gemini",
+    kimi: "letterK",
+    deepseek: "waves",
+    doubao: "bubble",
+    grok: "orbit",
+    aistudio: "studio",
+    claude: "rays",
+    shelf: "document"
   };
   function icon(name, size2 = 16) {
     let ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg");
@@ -199,9 +445,61 @@
     return response.value;
   }
 
+  // src/shared/zip.js
+  var utf8 = new TextEncoder(), crcTable = Uint32Array.from({ length: 256 }, (_, seed) => {
+    let n = seed;
+    for (let i = 0; i < 8; i++) n = n & 1 ? n >>> 1 ^ 3988292384 : n >>> 1;
+    return n >>> 0;
+  });
+  function crc32(bytes) {
+    let crc = 4294967295;
+    for (let byte of bytes) crc = crc >>> 8 ^ crcTable[(crc ^ byte) & 255];
+    return ~crc >>> 0;
+  }
+  function header(n) {
+    let bytes = new Uint8Array(n), view = new DataView(bytes.buffer);
+    return { bytes, short: (offset, n2) => view.setUint16(offset, n2, !0), long: (offset, n2) => view.setUint32(offset, n2, !0) };
+  }
+  var zipMime = "application/zip", imageFormats = { original: "image", cover: "cover" }, extensions = { "image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp" };
+  function zipSize(entries) {
+    return 22 + entries.reduce((sum, e) => sum + 76 + 2 * utf8.encode(e.name).length + e.bytes, 0);
+  }
+  async function localZip(spec, read, signal, progress) {
+    let { members, name } = spec;
+    if (spec.mime !== zipMime || !/^context(?:-\d+)?\.zip$/.test(name) || !Array.isArray(members) || members.length < 1 || members.length > 40 || !Number.isSafeInteger(spec.maxBytes) || !Number.isSafeInteger(spec.maxEntries) || members[0]?.name !== "context.md" || members[0].format !== "markdown" || members[0].mime !== "text/markdown" || members.some((e) => !e || typeof e.name != "string") || !Number.isSafeInteger(spec.bytes) || spec.bytes !== zipSize(members) || spec.bytes > limits.total || spec.bytes > spec.maxBytes || members.length > spec.maxEntries) throw Error("压缩包清单无效或超限");
+    let names = /* @__PURE__ */ new Set();
+    for (let [i, entry] of members.entries()) {
+      let doc = i === 0, match2 = doc ? null : entry.name.match(/^post-\d+-([a-z]+)-\d+(?:-\d+)?\.([a-z]+)$/);
+      if (!doc && (!match2 || match2[1] !== imageFormats[entry.format] || match2[2] !== extensions[entry.mime]) || names.has(entry.name) || !Number.isSafeInteger(entry.bytes) || entry.bytes <= 0 || entry.bytes > (doc ? limits.document : limits.image))
+        throw Error("压缩包只允许资料文档和本次选择的图片");
+      names.add(entry.name);
+    }
+    let body2 = [], index = [], offset = 0, dirSize = 0;
+    for (let [i, entry] of members.entries()) {
+      let doc = i === 0;
+      check(signal);
+      let file = await read(entry, signal, (ratio) => progress?.((i + ratio) / members.length));
+      if (check(signal), file.size !== entry.bytes || file.name !== entry.name || file.type !== entry.mime) throw Error("压缩包资料已改变");
+      let bytes = new Uint8Array(await file.arrayBuffer()), checksum = crc32(bytes), content = bytes, method = 0;
+      if (doc && bytes.length > 128 && typeof CompressionStream < "u") {
+        let stream = file.stream().pipeThrough(new CompressionStream("deflate-raw")), compressed = new Uint8Array(await new Response(stream).arrayBuffer());
+        compressed.length < bytes.length && (content = compressed, method = 8);
+      }
+      check(signal);
+      let path = utf8.encode(entry.name), local = header(30), central = header(46);
+      local.long(0, 67324752), central.long(0, 33639248), central.short(4, 20);
+      for (let [record, start] of [[local, 4], [central, 6]])
+        record.short(start, 20), record.short(start + 2, 2048), record.short(start + 4, method), record.short(start + 8, 10273), record.long(start + 10, checksum), record.long(start + 14, content.length), record.long(start + 18, bytes.length), record.short(start + 22, path.length);
+      central.long(42, offset), body2.push(local.bytes, path, content), index.push(central.bytes, path), offset += 30 + path.length + content.length, dirSize += 46 + path.length;
+    }
+    let end = header(22);
+    return end.long(0, 101010256), end.short(8, members.length), end.short(10, members.length), end.long(12, dirSize), end.long(16, offset), progress?.(1), new File([...body2, ...index, end.bytes], name, { type: zipMime });
+  }
+
   // src/shared/parts.js
   async function readFile(spec, signal, progress) {
-    if (check(signal), spec.format === "markdown") {
+    if (check(signal), spec.format === "zip") return localZip(spec, readFile, signal, progress);
+    if (spec.format === "markdown") {
       if (spec.mime !== "text/markdown" || !/^context(?:-\d+)?\.md$/.test(spec.name) || typeof spec.content != "string" || !spec.content || spec.bytes > limits.document) throw Error("资料文档无效或过大");
       let file = new File([spec.content], spec.name, { type: spec.mime });
       if (file.size !== spec.bytes) throw Error("资料文档与预览不一致");
@@ -228,8 +526,9 @@
   }
 
   // src/shared/links.js
+  var urlPattern = /(?:https?:\/\/|(?<![\w.@/:-])(?:[a-z0-9-]+\.)+[a-z]{2,}\/)[^\s\u3000<>\u200B\u2028\u2029"'`，。、！？；：‘’“”（）【】《》\u4e00-\u9fff]+/gi, fileListPattern = /^【引用附件清单】(?:\n│[ \t]+资料[ \t]+\d+[^\n]*)+/gm, blockPattern = /^【引用资料开始 · (\d+)】\n来源[ \t]+(https?:\/\/[^\s]+|手动选取的本地图片)[^\n]*\n[\s\S]*?^【引用资料结束 · \1】(?=\n|$)/gm;
   function matchLink(value, rules = sources, prefs2) {
-    if (typeof value != "string" || value.length > 4096) return null;
+    if (typeof value != "string" || value.length > 4096 || /[\0-\x1f\\]/.test(value)) return null;
     let normalized = /^https?:\/\//i.test(value) ? value : "https://" + value, url;
     try {
       url = new URL(normalized);
@@ -241,9 +540,49 @@
       if (!active(prefs2, rule.id) || !rule.match(url.href)) continue;
       let item = rule.normalize(url.href);
       if (item && typeof item.id == "string" && item.id && item.url)
-        return { key: rule.id + ":" + item.id, source: rule.id, id: item.id, url: item.url, original: url.href };
+        return {
+          key: rule.id + ":" + item.id,
+          source: rule.id,
+          id: item.id,
+          url: item.url,
+          original: url.href,
+          ...item.openUrl && item.openUrl !== item.url ? { openUrl: item.openUrl } : {}
+        };
     }
     return null;
+  }
+  function scanLinks(text, anchors = [], prefs2, rules = sources) {
+    let included = /* @__PURE__ */ new Set(), ranges = [];
+    for (let m of text.matchAll(blockPattern)) {
+      ranges.push([m.index, m.index + m[0].length]);
+      let ref = matchLink(m[2], rules, prefs2);
+      if (ref && included.add(ref.key), ref) for (let alias of m[0].matchAll(/^(?:原文|同一来源)[ \t]+(https?:\/\/[^\s]+)$/gm)) {
+        let other = matchLink(alias[1], rules, prefs2);
+        other?.source === ref.source && included.add(other.key);
+      }
+    }
+    for (let m of text.matchAll(fileListPattern)) ranges.push([m.index, m.index + m[0].length]);
+    let entries = anchors.map((a) => ({ index: a.index, url: a.url, end: a.end ?? a.index })), separated = text.replace(/[,;|](?=https?:\/\/|(?:[a-z0-9-]+\.)+[a-z]{2,}\/)/gi, " ");
+    for (let m of separated.matchAll(urlPattern)) {
+      if (anchors.some((x) => m.index >= x.index && m.index < x.end)) continue;
+      let value = m[0];
+      if (/^(?:https?:\/\/)?github\.com\/[\w.-]+\/[\w.-]+\/blob\/[^?#]*$/i.test(value)) {
+        let tail = separated.slice(m.index + value.length, m.index + 4096);
+        /^[\u4e00-\u9fff]/.test(tail) && (value += tail.match(/^[\w\u4e00-\u9fff./%~+#-]*/)[0]);
+      }
+      entries.push({ index: m.index, url: value.replace(/[.,!?:;\]}）)]+$/u, ""), end: m.index + value.length });
+    }
+    let result = [], byKey = /* @__PURE__ */ new Map();
+    for (let { index, url } of entries.sort((a, b) => a.index - b.index)) {
+      if (ranges.some(([start, end]) => index >= start && index < end)) continue;
+      let ref = matchLink(url, rules, prefs2);
+      ref && !included.has(ref.key) ? (result.push(ref), byKey.set(ref.key, ref), included.add(ref.key)) : ref?.openUrl && byKey.has(ref.key) && (byKey.get(ref.key).openUrl ??= ref.openUrl);
+    }
+    return result;
+  }
+  function sharedLink(text, rule) {
+    let hits = scanLinks(text, [], void 0, [rule]);
+    return hits.length === 1 ? hits[0] : null;
   }
 
   // src/shared/video-note.js
@@ -255,41 +594,58 @@
 
   // src/shared/plan.js
   var forms = {
+    zip: "ZIP 压缩包",
     markdown: "Markdown 资料",
     original: "原图",
     cover: "静态封面，未附加视频内容"
   };
-  var extensions = {
+  var extensions2 = {
     "image/jpeg": "jpg",
     "image/png": "png",
     "image/webp": "webp",
     "image/gif": "gif"
   };
   function filename(item, index, v, ordinal, presentation = "inline") {
-    if (presentation === "markdown") {
+    if (presentation === "markdown" || presentation === "zip") {
       let pad = (value) => String(value).padStart(2, "0"), kind = { original: "image", cover: "cover" }[v.format];
-      return "post-" + pad(ordinal) + "-" + kind + "-" + pad(index + 1) + "." + extensions[v.mime];
+      return "post-" + pad(ordinal) + "-" + kind + "-" + pad(index + 1) + "." + extensions2[v.mime];
     }
     let stem = item.id.replace(/[^a-z0-9_-]/ig, "").slice(0, 40) || "source";
-    return ["lc", ordinal, stem, index + 1, v.format].join("-") + "." + extensions[v.mime];
+    return ["lc", ordinal, stem, index + 1, v.format].join("-") + "." + extensions2[v.mime];
   }
 
   // src/options/index.js
-  var body = document.querySelector("#body"), saved = document.querySelector("#saved"), savedWrap = saved.closest(".savedWrap"), getTab = document.querySelector("#nav-get"), attachTab = document.querySelector("#nav-attach");
+  var body = document.querySelector("#body"), saved = document.querySelector("#saved"), savedWrap = saved.closest(".savedWrap"), getTab = document.querySelector("#nav-get"), attachTab = document.querySelector("#nav-attach"), shelfTab = document.querySelector("#nav-shelf");
+  shelfTab.prepend(icon("document", 15));
   getTab.prepend(icon("link", 15));
   attachTab.prepend(icon("attach", 15));
   document.querySelector("#privacy").append(icon("shield", 15));
   document.querySelector("#version").textContent = "图文版 · v" + chrome.runtime.getManifest().version;
-  document.querySelector("#edition-summary").textContent = "附加原帖文字与图片。遇到视频会标明未附加，并尽量提供静态封面和时长。";
+  document.querySelector("#edition-summary").textContent = "从链接或右键暂存中选取资料。视频仅附静态封面和提示。";
   document.querySelector("#edition-privacy").textContent = "图文版只请求图片和页面已有的静态封面，读取可用的时长。扩展不请求视频流。X 网页自身可能预加载媒体。主帖超时才尝试 X 的公开摘要。";
-  var prefs, saveTimer, sessions = /* @__PURE__ */ new Map(), inputValues = /* @__PURE__ */ new Map(), drawing = 0, sub = (t) => el("p", "sub", t), warning = (t) => {
+  var prefs, saveTimer, sessions = /* @__PURE__ */ new Map(), inputValues = /* @__PURE__ */ new Map(), expanded = /* @__PURE__ */ new Set(), currentCheck;
+  function checkRequest() {
+    let params = new URLSearchParams(location.hash.split("?")[1] || ""), target = targets.find((t) => t.id === params.get("site"));
+    if (target && /^\d{1,10}$/.test(params.get("tab") || "")) return { id: target.id, tabId: Number(params.get("tab")) };
+  }
+  function optionalCard(card, rule, granted) {
+    if (card.dataset.rule = rule.id, !rule.hosts && !rule.optional) return card;
+    let top = card.querySelector(".ruleHead"), rest = row("optionalBody", ...[...card.children].filter((n) => n !== top)), change = () => {
+      let visible = expanded.has(rule.id);
+      rest.hidden = !visible, more.setAttribute("aria-expanded", String(visible)), more.textContent = visible ? "收起" : granted ? "设置" : "授权与设置";
+    }, more = btn("", () => {
+      expanded.has(rule.id) ? expanded.delete(rule.id) : expanded.add(rule.id), change();
+    }, "link ruleMore");
+    return more.setAttribute("aria-label", rule.name + " 授权与设置"), top.querySelector(".ruleRight").append(more), card.append(rest), change(), card;
+  }
+  var drawing = 0, sub = (t) => el("p", "sub", t), warning = (t) => {
     let node = el("p", "warn");
     return node.append(icon("warn", 14), el("span", "", t)), node;
   }, info = (t) => el("span", "mini", t), modes = [["inherit", "跟随全局"], ["ask", "仅提示是否附加"], ["confirm", "先读取，确认后附加"], ["auto", "发送时自动附加"]], timings = [["send", "按发送键时"], ["paste", "粘贴链接后 · 倒计时 3 秒"]], presentations = [["markdown", "Markdown 附件"], ["inline", "直接追加正文"]], tierDefs = [
     ["ask", "01 手动", "ask", "仅提示是否附加", "点击后读取并加入草稿", "只在输入框旁提示。忽略提示就能照常发送。"],
     ["confirm", "02 核对", "eye", "先读取，确认后附加", "自动读取，保留预览", "可选择图片和静态封面，再决定加入草稿或发送。"],
     ["auto", "03 自动", "bolt", "发送时自动附加", "无需再次确认", "默认按发送键时读取并附加。资料不全时暂停。"]
-  ], brandIcons = { chatgpt: "chatgpt", gemini: "gemini", x: "x" };
+  ];
   async function save() {
     prefs = preferences(prefs), await chrome.storage.local.set({ settings: prefs }), saved.textContent = "已保存在本机", savedWrap?.classList.add("is-saved"), clearTimeout(saveTimer), saveTimer = setTimeout(() => {
       saved.textContent = "偏好仅保存在本机", savedWrap?.classList.remove("is-saved");
@@ -305,9 +661,9 @@
   }
   function ruleLogo(r) {
     let box = el("span", "logo " + r.id);
-    return brandIcons[r.id] ? box.append(icon(brandIcons[r.id], 18)) : box.textContent = r.name[0], box;
+    return ruleIcons[r.id] ? box.append(icon(ruleIcons[r.id], 19)) : box.textContent = r.name[0], box;
   }
-  function header(r, extra) {
+  function header2(r, extra, granted) {
     let enabled = prefs.enabled[r.id], toggle = btn("", async () => {
       if (prefs.enabled[r.id] = !enabled, await save(), enabled && sources.includes(r)) {
         let needed = sources.filter((s) => prefs.enabled[s.id]).flatMap((s) => s.origins), origins = r.origins.filter((o) => !needed.includes(o));
@@ -315,20 +671,20 @@
       }
     }, "switch");
     toggle.setAttribute("role", "switch"), toggle.setAttribute("aria-label", r.name + " 规则"), toggle.setAttribute("aria-checked", String(enabled));
-    let text = row("info", el("h3", "", r.name), el("p", "scope", r.scope)), status = el("span", "chip" + (enabled ? "" : " off"), enabled ? "已启用" : "已停用");
+    let text = row("info", el("h3", "", r.name), el("p", "scope", r.scope)), status = enabled && !granted ? null : el("span", "chip" + (enabled ? "" : " off"), enabled ? "已启用" : "已停用");
     return row("ruleHead", row("ruleIdentity", ruleLogo(r), text), row("ruleRight", extra, status, toggle));
   }
   function details(r) {
     let box = el("details", "ruleDetails");
-    box.append(el("summary", "", "查看站点权限与用途"));
+    box.append(el("summary", "", r.id === "x" ? "查看站点权限与用途" : "查看" + r.name + "站点权限与用途"));
     let meta = row(
       "ruleMeta",
       el("span", "metaItem", "版本 v" + r.version),
       el("span", "metaItem", "优先级 " + r.priority),
       el("span", "metaItem", "匹配范围 " + r.scope)
     ), table = el("table"), purpose = sources.includes(r) ? "读取匹配的来源资料" : "匹配当前页面的提问框和附件控件";
-    for (let origin of r.origins) {
-      let tr = el("tr"), host = new URL(origin).hostname;
+    for (let origin2 of r.origins) {
+      let tr = el("tr"), host = new URL(origin2).hostname;
       tr.append(el("td", "", host), el("td", "", r.purposes?.[host] || purpose)), table.append(tr);
     }
     return box.append(meta, table), box;
@@ -338,10 +694,10 @@
       granted ? await chrome.permissions.remove({ origins: r.origins }) : await chrome.permissions.request({ origins: r.origins }), render();
     }, granted ? "subtleBtn" : "primary");
     grant.disabled = !enabled && !granted;
-    let authPill = el("span", "authPill" + (granted ? " ok" : ""), granted ? "已授权" : "待授权"), note = granted ? r.description || "已允许读取此来源" : "授权后可通过当前浏览器读取此来源", card = row("ruleCard" + (enabled ? "" : " is-off"), header(r, authPill));
+    let authPill = el("span", "authPill" + (granted ? " ok" : ""), granted ? "已授权" : "待授权"), note = granted ? r.description || "已允许读取此来源" : "授权后可通过当前浏览器读取此来源", card = row("ruleCard" + (enabled ? "" : " is-off"), header2(r, authPill, granted));
     card.append(row("permStrip", el("span", "sub", note), grant));
     let field = el("input"), result = el("div", "result"), state = { id: r.id, result, job: null, reading: !1, label: granted ? "读取并预览" : "授权并读取" };
-    field.type = "url", field.placeholder = r.placeholder || "粘贴链接", field.setAttribute("aria-label", r.inputLabel || "测试 " + r.name + " 链接"), field.value = inputValues.get(r.id) || "";
+    field.type = "text", field.placeholder = r.placeholder || "粘贴链接", field.setAttribute("aria-label", r.inputLabel || "测试 " + r.name + " 链接"), field.value = inputValues.get(r.id) || "";
     let changed = () => {
       clearTest(state), inputValues.set(r.id, field.value);
     };
@@ -351,9 +707,9 @@
         clearTest(state), result.replaceChildren(sub("已取消读取。"));
         return;
       }
-      let ref = matchLink(field.value.trim(), [r]);
+      let ref = sharedLink(field.value.trim(), r);
       if (!ref) {
-        result.replaceChildren(warning("请填写完整的来源链接" + (r.sampleUrl ? "，例如 " + r.sampleUrl : "")));
+        result.replaceChildren(warning("请粘贴一条完整的来源链接或分享文案" + (r.sampleUrl ? "，例如 " + r.sampleUrl : "")));
         return;
       }
       if (!granted) {
@@ -361,7 +717,7 @@
           result.replaceChildren(warning("未授权，未访问来源。"));
           return;
         }
-        if (sessions.get(r.id) !== state || matchLink(field.value.trim(), [r])?.url !== ref.url) return;
+        if (sessions.get(r.id) !== state || sharedLink(field.value.trim(), r)?.url !== ref.url) return;
         await render();
         let current = sessions.get(r.id);
         return current ? readTest(ref, current) : void 0;
@@ -374,23 +730,32 @@
     let fill = r.sampleUrl && enabled && btn("填入示例", () => {
       field.value = r.sampleUrl, changed(), field.focus();
     }, "link");
-    return result.setAttribute("role", "status"), card.append(
-      row("test", row("testHead", el("h4", "", "测试获取规则"), fill), row("line", field, check2), result),
+    if (result.setAttribute("role", "status"), r.id === "reddit") {
+      let opt = el("input");
+      opt.type = "checkbox", opt.checked = prefs.redditComments, opt.addEventListener("change", () => {
+        prefs.redditComments = opt.checked, save();
+      });
+      let group = el("label", "commentOpt");
+      group.append(opt, el("span", "", "附上页面当前排序中前 3 条可见评论（含作者）")), card.append(group);
+    }
+    return card.append(
+      row("test", row("testHead", el("h4", "", r.id === "x" ? "测试获取规则" : "测试" + r.name), fill), row("line", field, check2), result),
       row("ruleFoot", details(r))
-    ), { card, state };
+    ), { card: optionalCard(card, r, granted), state };
   }
   async function readTest(ref, state) {
     clearTest(state);
     let { button, result } = state, id = state.job = uuid();
     state.reading = !0, button.textContent = "取消读取", result.replaceChildren(sub("正在读取…"));
     try {
-      let { item, permission } = await rpc("read", { job: id, source: ref.source, url: ref.url });
+      let { item, permission } = await rpc("read", { job: id, source: ref.source, url: ref.url, openUrl: ref.openUrl });
       if (state.job !== id) return;
       if (permission) throw Error("请先授权再读取");
       result.replaceChildren(
-        row("resultHead", el("h3", "", item.author || "读取完成"), external(item.url)),
+        row("resultHead", el("h3", "", item.author || "读取完成"), external(item.canonical || item.url, "原文")),
         sub([item.publishedAt, item.assets.length + " 项媒体", item.quotes.length + " 条引用"].filter(Boolean).join(" · ")),
-        el("p", "resultText", item.text || "（无正文）")
+        el("p", "resultText", [item.title, item.text].filter(Boolean).join(`
+`) || "（无正文）")
       );
       for (let quote of item.quotes) {
         let node = row("quoteBox", row("quoteHead", el("strong", "", quote.author || "引用帖"), quote.url && external(quote.url, "查看引用帖")), el("p", "", quote.text));
@@ -425,7 +790,7 @@
       !item.warnings.length && !item.assets.some((a) => a.problem) && result.append(el(
         "p",
         "note",
-        item.assets.some((a) => a.kind === "video") ? "附加时会提示 AI 仅根据已提供的文字和图片回答。" : "已完成读取，未检测到缺失项。"
+        item.assets.some((a) => a.kind === "video" && !0) ? "附加时会提示 AI 仅根据已提供的文字和图片回答。" : "已完成读取，未检测到缺失项。"
       )), result.append(row("resultFoot", btn("清除测试资料", () => clearTest(state), "link"))), state.expiry = setTimeout(() => {
         state.job === id && (clearTest(state), result.append(sub("临时资料已清理，请重新读取。")));
       }, limits.ttl - 1e4);
@@ -471,15 +836,31 @@
       return prefs.enabled[t.id] && e.mode === "auto" && e.trigger === "paste";
     }) && wrap.append(row("panelWarn", warning("已开启粘贴后自动发送。主动粘贴支持的链接后，草稿稳定且资料齐全时开始 3 秒倒计时。继续编辑即可取消。"))), wrap.append(presentationSettings()), wrap;
   }
-  function platformCard(t) {
-    let enabled = prefs.enabled[t.id], pref = prefs.overrides[t.id], mode = effective(prefs, t.id), statePill = el("span", "state", "当前 · " + mode.label);
-    statePill.dataset.tier = mode.mode;
-    let card = row("ruleCard" + (enabled ? "" : " is-off"), header(t, statePill)), config = row("configGroup"), custom = el("label", "actionLabel");
+  async function platformCard(t) {
+    let tabId = currentCheck?.id === t.id ? currentCheck.tabId : void 0, single = Number.isInteger(tabId), enabled = prefs.enabled[t.id], granted = !t.optional || await chrome.permissions.contains({ origins: t.origins }), pref = prefs.overrides[t.id], mode = effective(prefs, t.id), statePill = el("span", "state", granted ? "当前 · " + mode.label : "待授权");
+    granted && (statePill.dataset.tier = mode.mode);
+    let card = row("ruleCard" + (enabled ? "" : " is-off"), header2(t, statePill, granted));
+    if (t.optional) {
+      let description = el("span", "sub", granted ? "已授权。首次启用后，请刷新已打开的对话页面。" : single ? "授权后刷新此平台的提问页即可使用。" : "授权后刷新此平台即可使用。也可先在提问页点击扩展图标，进行一次只读检测。"), grant = btn(granted ? "移除授权" : "授权此平台", async () => {
+        try {
+          let op = granted ? "remove" : "request";
+          if (!await chrome.permissions[op]({ origins: t.origins })) {
+            description.textContent = "权限未更改。";
+            return;
+          }
+          await rpc("refreshTargets"), render();
+        } catch (e) {
+          description.textContent = failure(e);
+        }
+      }, granted ? "subtleBtn" : "primary");
+      grant.disabled = !enabled && !granted, card.append(row("permStrip", description, grant));
+    }
+    let config = row("configGroup"), custom = el("label", "actionLabel");
     custom.append(el("span", "fieldTitle", "发送方式"), select(t.name + " 发送方式", modes, pref.mode, (v) => {
       pref.mode = v, save();
     })), config.append(custom);
-    let format = el("label", "actionLabel");
-    if (format.append(el("span", "fieldTitle", "资料形式"), select(t.name + " 资料形式", [["inherit", "跟随全局"], ...presentations], pref.presentation, (v) => {
+    let format = el("label", "actionLabel"), formats = [["inherit", "跟随全局"], ...presentations];
+    if (["chatgpt", "gemini"].includes(t.id) && formats.push(["zip", "ZIP 压缩包"]), format.append(el("span", "fieldTitle", "资料形式"), select(t.name + " 资料形式", formats, pref.presentation, (v) => {
       pref.presentation = v, save();
     })), config.append(format), mode.mode === "auto") {
       let when = el("label", "actionLabel");
@@ -487,19 +868,21 @@
         pref.trigger = v, save();
       })), config.append(when);
     }
-    let open = external(t.origins[0].slice(0, -1), "打开 " + t.name), out = el("div", "result");
+    let open = external(t.home || t.origins[0].slice(0, -1), "打开 " + t.name), out = el("div", "result");
     out.setAttribute("role", "status");
-    let check2 = btn("测试附加规则", async () => {
+    let check2 = btn(single ? "仅检测此页" : "测试附加规则", async () => {
       check2.disabled = !0, out.replaceChildren(sub("正在检查已打开的页面…"));
       try {
-        let data = await rpc("probe", { id: t.id });
+        let data = await rpc("probe", { id: t.id, tabId });
         if (!data.found) {
-          out.replaceChildren(warning("没有找到可见的提问框。识别到 " + data.roots + " 个输入区域，请打开对话后重试。"));
+          out.replaceChildren(warning("没有找到可见的提问框。识别到 " + data.roots + " 个输入区域，请打开对话后重试。")), data.structure?.length && out.append(el("p", "probeRaw", data.structure.join(`
+`)));
           return;
         }
         let rows = [
           data.editor + " · " + data.scope + " · 已找到提问框",
           "检测到 " + data.inputs + " 个文件入口。样例方案为" + [...data.presentation === "inline" ? ["直接追加正文"] : [], ...data.formats].join("、") + "。",
+          ...data.caps?.zip ? [data.caps.types.includes("application/zip") ? "文件入口允许选择 ZIP。能否解压取决于当前对话。" : "当前文件入口未开放 ZIP。"] : [],
           ...data.notice ? [data.notice] : [],
           data.button ? "已定位发送控件（" + data.button + "）" : "当前没有可用的发送按钮。空草稿时部分平台会隐藏它。"
         ];
@@ -515,35 +898,93 @@
         check2.disabled = !1;
       }
     }, "subtleBtn");
-    return check2.prepend(icon("test", 14)), check2.disabled = !enabled, card.append(
+    return check2.prepend(icon("test", 14)), check2.disabled = !single && (!enabled || !granted), formats.length > 3 && card.append(row("formatGuide", icon("document", 14), info(t.id === "gemini" ? "可选 ZIP · 最多 10 项（含文档）、100 MB，包内只放文档和图片。" : "可选 ZIP · 资料和图片合为一个文件。当前对话需要具备解压与分析文件的能力。"))), single && card.append(row("formatGuide", icon("shield", 14), info("只读检测刚才的标签页，不查看提问内容，不会新增长期授权。"))), card.append(
       row("ruleBody", config, row("actions", open, check2)),
       out,
       row("ruleFoot", details(t), info("内置样例 · 不改草稿、不上传、不发送"))
-    ), card;
+    ), optionalCard(card, t, granted);
+  }
+  async function shelfPage() {
+    let rows = await rpc("shelf"), list = row("shelfRows"), msg = el("p", "sub");
+    msg.setAttribute("role", "status");
+    let choose = el("input");
+    choose.type = "file", choose.hidden = !0, choose.accept = "image/png,image/jpeg,image/webp,image/gif,image/avif", choose.setAttribute("aria-label", "选择本地图片");
+    let insert = btn("添加图片", () => choose.click(), "subtleBtn");
+    insert.disabled = rows.length >= 8, choose.addEventListener("change", async () => {
+      let file = choose.files[0];
+      if (file) {
+        try {
+          if (file.size > 12 * 1024 * 1024) throw Error("图片不能超过 12 MiB");
+          let reader = new FileReader(), image = await new Promise((resolve, reject) => {
+            reader.onload = () => resolve(reader.result), reader.onerror = () => reject(Error("无法读取图片")), reader.readAsDataURL(file);
+          });
+          await rpc("saveImage", { name: file.name, image }), await render();
+        } catch (e) {
+          msg.textContent = failure(e);
+        }
+        choose.value = "";
+      }
+    });
+    let clear = btn("清空暂存", async () => {
+      if (clear.textContent !== "确认清空") {
+        clear.textContent = "确认清空", setTimeout(() => {
+          clear.textContent = "清空暂存";
+        }, 3500);
+        return;
+      }
+      await rpc("removeShelf", { savedId: "all" });
+    }, "link");
+    clear.disabled = !rows.length;
+    for (let r of rows) {
+      let item = row("savedItem"), mark = el("span", "savedMark");
+      if (r.thumb?.startsWith("data:image/jpeg;base64,")) {
+        let img = el("img");
+        img.src = r.thumb, img.alt = "", mark.append(img);
+      } else mark.append(icon(r.kind === "网页正文" ? "document" : "text", 19));
+      let by = [r.kind, r.url ? new URL(r.url).hostname : "本机图片", r.bytes ? size(r.bytes) : "", Math.max(1, Math.ceil((r.expires - Date.now()) / 6e4)) + " 分钟后清理"].filter(Boolean), details2 = row("savedCopy", el("h3", "", r.title || r.kind), info(by.join(" · ")), r.excerpt && sub(r.excerpt)), remove = btn("移除", () => rpc("removeShelf", { savedId: r.id }), "link");
+      item.append(mark, details2, remove), list.append(item);
+    }
+    return rows.length || list.append(row("shelfEmpty", icon("document", 25), el("h3", "", "还没有暂存资料"), sub("在网页空白处、选中文字或图片上右键，选择 LinkContext 的暂存操作。"))), [
+      row("sectionHead", el("h2", "", "本机暂存 · " + rows.length + " / 8"), info("每项保留 15 分钟")),
+      row(
+        "ruleCard",
+        row("shelfToolbar", sub("在任一已启用的 AI 提问框旁点「暂存」，按顺序勾选要附加的资料。"), insert, choose),
+        list,
+        row("ruleFoot", info("仅本次浏览器会话 · 不会自动加入对话"), clear)
+      ),
+      msg
+    ];
   }
   async function render() {
     clearTests();
-    let seq = ++drawing, isAttach = location.hash === "#attach";
-    for (let [tab, on] of [[getTab, !isAttach], [attachTab, isAttach]])
+    let seq = ++drawing, isAttach = location.hash.split("?")[0] === "#attach", request = isAttach ? checkRequest() : null, focus = request && (request.id !== currentCheck?.id || request.tabId !== currentCheck?.tabId);
+    currentCheck = request, focus && expanded.add(request.id);
+    let isShelf = location.hash === "#shelf";
+    for (let [tab, on] of [[getTab, !isAttach && !isShelf], [shelfTab, isShelf], [attachTab, isAttach]])
       on ? tab.setAttribute("aria-current", "page") : tab.removeAttribute("aria-current");
-    if (isAttach)
+    if (isShelf) {
+      let view = await shelfPage().catch((e) => [warning(failure(e))]);
+      seq === drawing && body.replaceChildren(...view);
+    } else if (isAttach) {
+      let cards = await Promise.all(targets.map(platformCard));
+      if (seq !== drawing) return;
       body.replaceChildren(
         sendSettings(),
         row("sectionHead", el("h2", "", "平台规则"), info(targets.length + " 个对话平台")),
-        ...targets.map(platformCard)
-      );
-    else {
+        ...cards
+      ), focus && cards.find((card) => card.dataset.rule === request.id)?.scrollIntoView({ block: "center" });
+    } else {
       let cards = await Promise.all(sources.map(sourceCard));
       if (seq !== drawing) return;
       for (let { state } of cards) sessions.set(state.id, state);
       body.replaceChildren(
-        row("sectionHead", el("h2", "", "来源规则"), info("自动识别 · 按来源去重")),
+        row("sectionHead", el("h2", "", "来源规则"), info(sources.length + " 个来源 · 单独授权")),
         ...cards.map(({ card }) => card)
       );
     }
   }
   chrome.runtime.onMessage.addListener((msg, sender) => {
-    if (!(sender.id !== chrome.runtime.id || sender.tab || msg?.channel !== "linkcontext-event" || msg.type !== "progress"))
+    if (sender.id === chrome.runtime.id && !sender.tab && msg?.channel === "linkcontext-event" && msg.type === "shelf" && location.hash === "#shelf" && render(), !(sender.id !== chrome.runtime.id || sender.tab || msg?.channel !== "linkcontext-event" || msg.type !== "progress"))
       for (let state of sessions.values())
         state.reading && state.job === msg.job && state.result.replaceChildren(sub(msg.message));
   });

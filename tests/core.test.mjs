@@ -164,8 +164,10 @@ test('取帧时间严格递增，最后三秒覆盖多个采样点',()=>{
 test('生产包限制域名、隔离执行且无外部可连接接口和远程脚本',async()=>{
   const m=JSON.parse(await readFile('extension/manifest.json'))
   assert.equal(m.manifest_version,3)
-  assert.deepEqual(m.host_permissions,targets.flatMap(t=>t.origins))
-  assert.deepEqual(m.optional_host_permissions,sources.flatMap(s=>s.origins))
+  assert.deepEqual(m.host_permissions,['https://chatgpt.com/*','https://gemini.google.com/*'])
+  assert.deepEqual(m.optional_host_permissions,[...new Set([...sources,...targets.filter(t=>t.optional)].flatMap(s=>s.origins))])
+  assert.equal(targets.filter(t=>t.optional).length,6)
+  assert.ok(!m.optional_host_permissions.some(s=>s==='https://*/*' || s==='<all_urls>'))
   assert.ok(!m.externally_connectable && !m.web_accessible_resources)
   assert.equal(m.content_scripts[0].run_at,'document_start')
   assert.ok(!m.permissions.some(p=>['tabs','cookies','webRequest','debugger','clipboardRead','downloads','<all_urls>'].includes(p)))

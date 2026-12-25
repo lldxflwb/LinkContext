@@ -2,28 +2,29 @@ import {blockCount} from './links.js'
 import {limits, size} from './util.js'
 import {asMarkdown,asText,line,markdownFile} from './references.js'
 import {durationLabel,videoNote,videoSummary} from './video-note.js'
+import {zipMime,zipSize} from './zip.js'
 export {asText,clean} from './references.js'
 
 export const forms = import.meta.store ? {
-  markdown:'Markdown 资料',original:'原图',cover:'静态封面，未附加视频内容'
+  zip:'ZIP 压缩包',markdown:'Markdown 资料',original:'原图',cover:'静态封面，未附加视频内容'
 } : {
-  markdown:'Markdown 资料',
+  zip:'ZIP 压缩包',markdown:'Markdown 资料',
   original: '原图', mp4: 'MP4 视频', frames: '按时间顺序取帧，无声音，非完整视频', cover: '仅封面，非完整视频'
 }
-export const choices = import.meta.store ? {original:'原图',cover:'静态封面',markdown:'Markdown'} :
-  {original:'原图',mp4:'MP4',frames:'取帧拼图',cover:'仅封面',markdown:'Markdown'}
+export const choices = import.meta.store ? {original:'原图',cover:'静态封面',markdown:'Markdown',zip:'ZIP'} :
+  {original:'原图',mp4:'MP4',frames:'取帧拼图',cover:'仅封面',markdown:'Markdown',zip:'ZIP'}
 const extensions = {'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif',
   ...import.meta.store ? {} : {'video/mp4':'mp4'}}
 
 export function accepts(v,caps) {
-  if (!v || !Object.hasOwn(extensions,v.mime) || !Object.hasOwn(forms,v.format) || v.format==='markdown' ||
+  if (!v || !Object.hasOwn(extensions,v.mime) || !Object.hasOwn(forms,v.format) || ['markdown','zip'].includes(v.format) ||
       !v.fileRef || !Number.isSafeInteger(v.bytes) || v.bytes<=0 || !caps.types.includes(v.mime)) return false
   if (!import.meta.store && (v.format==='mp4')!==(v.mime==='video/mp4')) return false
   return v.bytes <= (!import.meta.store && v.format==='mp4' ? caps.maxVideo : caps.maxImage)
 }
 
 export function pick(asset,caps) {
-  const order = asset.kind === 'video' ? (import.meta.store?['cover']:caps.video) : ['original']
+  const order = asset.kind === 'video' ? (import.meta.store || asset.posterOnly?['cover']:caps.video) : ['original']
   for (const fmt of order) {
     const v = asset.variants.find(v=>v.format===fmt && accepts(v,caps))
     if (v) return fmt
@@ -32,7 +33,7 @@ export function pick(asset,caps) {
 }
 
 export function filename(item, index, v, ordinal, presentation='inline') {
-  if (presentation==='markdown') {
+  if (presentation==='markdown' || presentation==='zip') {
     const pad=value=>String(value).padStart(2,'0')
     const kind=(import.meta.store?{original:'image',cover:'cover'}:{original:'image',mp4:'video',frames:'frames',cover:'cover'})[v.format]
     return 'post-'+pad(ordinal)+'-'+kind+'-'+pad(index+1)+'.'+extensions[v.mime]
@@ -45,7 +46,7 @@ function allocateNames(attachments) {
   const used=new Set()
   for (const a of attachments) {
     const text=[a.name,a.text].join(' ').toLowerCase()
-    for (const name of text.match(/(?:context(?:-\d+)?\.md|post-\d+-[a-z]+-\d+(?:-\d+)?\.[a-z0-9]+|lc-[\w-]+\.[a-z0-9]+)/g)||[]) used.add(name)
+    for (const name of text.match(/(?:context(?:-\d+)?\.(?:md|zip)|post-\d+-[a-z]+-\d+(?:-\d+)?\.[a-z0-9]+|lc-[\w-]+\.[a-z0-9]+)/g)||[]) used.add(name)
   }
   return base=>{
     let name=base
@@ -62,8 +63,16 @@ export function resolvePresentation(caps,requested,fallbackInline) {
   const waiting=caps.disabledTypes?.includes('text/markdown')
   const fallback=!!fallbackInline && (noFiles || (requested==='markdown' && !canDocument && !waiting))
   const presentation=fallback?'inline':requested
-  const notice=fallback?(noFiles?'此页无法接收文件，本次直接追加正文。':'此页无法接收 Markdown，本次直接追加正文。'):''
+  const notice=fallback?(noFiles?'此页无法接收文件，本次直接追加正文。':'此页无法接收 Markdown，本次直接追加正文。'):
+    presentation==='zip'?(caps.zip?.notice||'当前平台未启用 ZIP。'):''
   return {presentation,notice,fallback,canDocument}
+}
+
+// Only the archive goes to a file input. Its internal file formats are
+// constrained separately, even on a page with a generic picker.
+export function memberCaps(caps,presentation) {
+  if (presentation!=='zip') return caps
+  return {...caps,types:['image/jpeg','image/png','image/gif','image/webp'],video:import.meta.store?[]:['frames']}
 }
 
 // Only an absent upload capability permits automatic text fallback. A broken
@@ -71,22 +80,35 @@ export function resolvePresentation(caps,requested,fallbackInline) {
 function unsupportedMedia(asset,caps) {
   if (asset.problem) return false
   const media=asset.variants.filter(v=>asset.kind==='image'?v.format==='original':
-    import.meta.store ? v.format==='cover' : ['mp4','frames'].includes(v.format))
+    import.meta.store || asset.posterOnly ? v.format==='cover' : ['mp4','frames'].includes(v.format))
   if (!media.length || media.some(v=>(caps.attach && caps.types.includes(v.mime)) || caps.disabledTypes?.includes(v.mime))) return false
   return media.some(v=>accepts(v,{...caps,types:[v.mime]}))
 }
 
 export function plan(entries,caps,original='',existing=[],requested='markdown',fallbackInline=true) {
   const {presentation,fallback,notice,canDocument}=resolvePresentation(caps,requested,fallbackInline)
-  const markdown=presentation==='markdown'
+  const zipped=presentation==='zip'
+  const markdown=presentation==='markdown' || zipped
+  const allowed=memberCaps(caps,presentation)
   const count=Array.isArray(existing)?existing.length:existing
-  const allocate=allocateNames(Array.isArray(existing)?existing:[])
+  const outerName=allocateNames(Array.isArray(existing)?existing:[])
+  const allocate=zipped?allocateNames([]):outerName
   let ordinal = markdown ? 0 : blockCount(original)
   const blocks=[], sections=[], files=[], issues=[], checklist=[], selected=[], omitted=[]
   const videos=[],noticeOnly=[]
   let bytes=0
+  // A public short link can only be identified after the local tab resolves
+  // it. Keep the first selected reference and cover its aliases in drafts.
+  // A manual selection and a page from the same URL are separate evidence.
+  const first=new Map(),aliases=new Map()
   for (const e of entries) {
-    if (e.skip) continue
+    if (e.skip || !e.item || !e.source || e.savedId || e.source==='shelf') continue
+    const id=e.source+'|'+(e.item.canonical||e.item.url)
+    if (first.has(id)) aliases.set(e,first.get(id))
+    else first.set(id,e)
+  }
+  for (const e of entries) {
+    if (e.skip || aliases.has(e)) continue
     const item=e.item
     if (!item) {
       issues.push(e.error || (e.status==='permission'?'请先授权并读取':e.status==='paused'?'请重新读取已取消的资料':'正在读取资料'))
@@ -97,14 +119,14 @@ export function plan(entries,caps,original='',existing=[],requested='markdown',f
     if (!e.approved && item.warnings.length) issues.push(...item.warnings)
     const notes = [...item.warnings]
     const media=[]
-    const clips=import.meta.store ? item.assets.filter(a=>a.kind==='video') : []
+    const clips=item.assets.filter(a=>a.kind==='video' && (import.meta.store || a.posterOnly))
     videos.push(...clips)
     item.assets.forEach((a,i)=>{
-      const fmt=e.selection[a.id] ?? pick(a,caps)
+      const fmt=e.selection[a.id] ?? pick(a,allowed)
       if (fmt==='off') return
-      if (import.meta.store && a.kind==='video') {
+      if ((import.meta.store || a.posterOnly) && a.kind==='video') {
         if (!a.variants.length) return
-        if (!e.selection[a.id] && (fallback || caps.attach) && unsupportedMedia(a,caps)) {
+        if (!zipped && !e.selection[a.id] && (fallback || caps.attach) && unsupportedMedia(a,caps)) {
           omitted.push({job:e.job,assetId:a.id,reason:'此页不接收静态封面'})
           return
         }
@@ -121,7 +143,7 @@ export function plan(entries,caps,original='',existing=[],requested='markdown',f
         return
       }
       const v=a.variants.find(v=>v.format===fmt)
-      if (!accepts(v,caps)) {
+      if (!accepts(v,allowed)) {
         issues.push('资料 '+ordinal+' 的第 '+(i+1)+' 项媒体需要手动选择')
         return
       }
@@ -130,7 +152,7 @@ export function plan(entries,caps,original='',existing=[],requested='markdown',f
       const info = '资料 '+ordinal+'    '+name+'    '+forms[v.format]+(a.alt?'    '+line(a.alt):'')
       const file={...v,name,job:e.job,assetId:a.id,description:info}
       files.push(file)
-      const time=import.meta.store && a.kind==='video'?durationLabel(a.duration):''
+      const time=(import.meta.store || a.posterOnly) && a.kind==='video'?durationLabel(a.duration):''
       media.push({name,format:v.format,alt:a.alt,label:(a.kind==='image'?'图 ':'视频 ')+(i+1)+(time?' · '+time:'')+' · '+forms[v.format]})
       checklist.push(info)
     })
@@ -142,18 +164,29 @@ export function plan(entries,caps,original='',existing=[],requested='markdown',f
     }
     // The inline text may be written before the first upload succeeds.
     // Confirmed covers appear in its final checklist, never in the draft body.
-    blocks.push(asText(item,ordinal,notes,videoNote(clips)))
+    const otherUrls=[...aliases].filter(([,main])=>main===e).map(([alias])=>alias.item.url)
+    blocks.push(asText(item,ordinal,notes,videoNote(clips),otherUrls))
     if (markdown) sections.push(asMarkdown(item,ordinal,media,videoNote(clips,media.filter(m=>m.format==='cover').length)))
   }
   // The generated file is local to this plan. It contains no part of the
   // user's question and is transferred only after all its references pass.
-  const document=sections.length ? markdownFile(sections,allocate('context.md')) : null
+  let document=sections.length ? markdownFile(sections,allocate('context.md')) : null
   if (document) {
     files.push(document)
     bytes+=document.bytes
-    if (!canDocument) issues.push(caps.disabledTypes?.includes('text/markdown')?
+    if (!zipped && !canDocument) issues.push(caps.disabledTypes?.includes('text/markdown')?
       '原站暂时禁用了文件入口，请等它恢复后重试':'当前输入框没有可用的 Markdown 文件入口，请改为直接追加正文')
     if (document.bytes>limits.document) issues.push('Markdown 文件过大，请减少本次资料')
+    if (zipped) {
+      const members=[document,...files.slice(0,-1)]
+      const {maxEntries=0,maxBytes=0}=caps.zip||{}
+      bytes=zipSize(members)
+      if (!caps.zip || !caps.types.includes(zipMime)) issues.push(caps.disabledTypes?.includes(zipMime)?
+        'ZIP 文件入口暂时不可用，请稍后重试':'当前输入框不支持 ZIP，请选择 Markdown 或直接追加正文')
+      else if (members.length>maxEntries || bytes>maxBytes) issues.push('ZIP 上限为 '+maxEntries+' 个文件（含文档），合计 '+Math.floor(maxBytes/1000000)+' MB。请减少选择。')
+      document={name:outerName('context.zip'),format:'zip',mime:zipMime,members,content:document.content,bytes,maxEntries,maxBytes}
+      files.splice(0,files.length,document)
+    }
   }
   if (files.length && count+files.length > caps.maxFiles) issues.push('附件总数超过 '+caps.maxFiles+' 个，请减少选择'+(document?'或改为直接追加正文':''))
   if (bytes > limits.total) issues.push('所选附件合计 '+size(bytes)+'，超过本次处理上限 '+size(limits.total))
@@ -163,8 +196,8 @@ export function plan(entries,caps,original='',existing=[],requested='markdown',f
   const body=!markdown && copyText ? (original ? '\n\n' : '') + copyText : ''
   const tail=!markdown && checklist.length ? '\n\n【引用附件清单】\n'+checklist.map(s=>'│ '+s).join('\n') : ''
   if (original.length+body.length+tail.length > caps.maxText) issues.push('正文较长，已暂停。请缩减资料或手动复制')
-  const videoNotice=videoSummary(videos,files.filter(f=>f.format==='cover').length)
-  return {selected,files,issues:[...new Set(issues)],body,tail,full:original+body+tail,bytes,copyText,document,presentation,notice,omitted,requested,videoNotice,noticeOnly}
+  const videoNotice=videoSummary(videos,(document?.members||files).filter(f=>f.format==='cover').length)
+  return {selected,aliases,files,issues:[...new Set(issues)],body,tail,full:original+body+tail,bytes,copyText,document,presentation,notice,omitted,requested,videoNotice,noticeOnly}
 }
 
 export function samplePlan(caps,presentation,fallbackInline) {

@@ -14,10 +14,12 @@ docs.type='file'
 docs.hidden=true
 docs.multiple=true
 if (!q.has('generic')) docs.accept='text/plain,.pdf,.md'
+if (q.has('zip')) docs.accept+=',.zip,application/zip'
+if (q.has('zipOnly')) docs.accept='.zip'
 if (!q.has('noFile') && !q.has('noDoc')) field.before(docs)
 const button=box.querySelector('button')
 if (q.has('manual')) {button.className='';button.removeAttribute('data-testid');button.removeAttribute('aria-label')}
-if (q.has('noFile') || q.has('documentOnly')) field.remove()
+if (q.has('noFile') || q.has('documentOnly') || q.has('zipOnly')) field.remove()
 let getText,setText,editor
 if (gem) {
   const quill=new Quill('#edit',{modules:{toolbar:false},theme:null})
@@ -64,6 +66,12 @@ function onFile(file,input='paste') {
   const record={name:file.name,size:file.size,type:file.type,at:Date.now(),input}
   f.uploads.push(record)
   if (file.type==='text/markdown') file.text().then(t=>{record.content=t})
+  if (file.type==='application/zip') file.arrayBuffer().then(data=>{
+    const bytes=new Uint8Array(data)
+    let raw=''
+    for (let i=0;i<bytes.length;i+=8192) raw+=String.fromCharCode(...bytes.subarray(i,i+8192))
+    record.archive=btoa(raw)
+  })
   const position=f.uploads.length
   const c=chip(f.wrongName?'other-'+file.name:file.name,f.thumbnailOnly?'preview':'uploading')
   if (f.removeOnly) {

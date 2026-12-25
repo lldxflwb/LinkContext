@@ -1,6 +1,6 @@
 import css from './panel.css'
-import {el,row,btn,icon,iconButton,external,select} from '../shared/view.js'
-import {choices,forms,accepts,pick,filename,resolvePresentation} from '../shared/plan.js'
+import {el,row,btn,icon,iconButton,external,select,ruleIcons} from '../shared/view.js'
+import {choices,accepts,pick,filename,resolvePresentation,memberCaps} from '../shared/plan.js'
 import {sources} from '../shared/registry.js'
 import {rpc,size,formatDate} from '../shared/util.js'
 import {durationLabel} from '../shared/video-note.js'
@@ -22,7 +22,6 @@ const warning=text=>{
   return node
 }
 const logo=(small=false)=>row('logo'+(small?' sm':''),icon('brand',small?14:15))
-const platformGlyphs={chatgpt:'chatgpt',gemini:'gemini',x:'x'}
 
 function posterCard(asset,i,on,enabled,omitted,toggle) {
   const time=durationLabel(asset.duration)
@@ -45,7 +44,7 @@ function posterCard(asset,i,on,enabled,omitted,toggle) {
   } else thumb.append(icon('video',21))
   if (enabled) thumb.append(row('check',on?icon('check',12):null))
   const text=row('posterInfo',label(title,'posterTitle'),label(state,'posterState'),
-    label(on?'图文版无法附加视频。':'仅附视频提示，不附加视频。','mediaNote'))
+    label(on?(import.meta.store?'图文版无法附加视频。':'此来源不附加视频。'):'仅附视频提示，不附加视频。','mediaNote'))
   card.append(thumb,text)
   return row('mediaWrap',card)
 }
@@ -83,6 +82,9 @@ export class Panel {
   }
   position() {
     if (!this.host?.isConnected || !this.app.ctx) return
+    // Sites may apply their theme after the composer and the shelf appear.
+    const cls='wrap '+theme(this.app.ctx.editor)
+    if (this.wrap.className!==cls) this.wrap.className=cls
     let rect=this.app.ctx.root.getBoundingClientRect()
     if (rect.height>innerHeight*.72 || rect.width<170) rect=this.app.ctx.editor.getBoundingClientRect()
     const compact=this.sheet.classList.contains('compact')
@@ -110,9 +112,11 @@ export class Panel {
   render() {
     const a=this.app,task=a.task
     const visible=a.entries.length && !a.dismissed
-    if (!a.ctx || (!visible && !a.tip && !task && !a.error && !a.partial && !a.unknown && !a.draftCheck)) {this.hide();return}
+    const canChoose=!task && !a.partial && !a.unknown && !a.draftCheck
+    const shelf=canChoose && a.shelf
+    const hasClips=canChoose && !!a.shelfCount
+    if (!a.ctx || (!visible && !shelf && !hasClips && !a.tip && !task && !a.error && !a.partial && !a.unknown && !a.draftCheck)) {this.hide();return}
     this.ensure()
-    this.wrap.className='wrap '+theme(a.ctx.editor)
     const caps=a.target.capabilities(a.ctx)
     const draftOnly=!caps.send || !a.canIntercept
     const mode=draftOnly && !task && !a.passive ? '仅支持加入草稿' : a.mode.label
@@ -121,7 +125,8 @@ export class Panel {
     const isDeferred=expanded && !this.small && a.deferred
     const isCollapsed=expanded && this.small
     const isTipOnly=!visible && !task && !a.error && !a.partial && !a.unknown && !a.draftCheck && !!a.tip
-    const isCompact=(isDeferred || isCollapsed || isTipOnly) && !a.error
+    const clipsOnly=hasClips && !visible && !a.error
+    const isCompact=!shelf && (clipsOnly || isDeferred || isCollapsed || isTipOnly) && !a.error
     this.sheet.className='sheet'+(isCompact?' compact':'')+(task?' busy':'')
 
     const controls=[]
@@ -132,17 +137,49 @@ export class Panel {
     }
     const activeCount=a.entries.filter(e=>!e.skip).length
     const parts=[]
-
-    if (isTipOnly) {
-      parts.push(row('compactBar tipOnly',logo(true),row('tipPill',icon('check',14),label(a.tip,'tipText'))))
+    const pickClips=()=>btn('暂存 · '+a.shelfCount,()=>a.refreshShelf(true),'link pickClips')
+    if (shelf) {
+      const close=()=>{a.shelf=null;this.render()}
+      parts.push(row('mast',logo(),label('选择暂存资料','brand'),spacer(),label('按勾选顺序加入','mini'),iconButton('close','关闭暂存',close)))
+      const list=row('clipList')
+      for (const r of shelf.rows) {
+        const order=[...shelf.chosen].indexOf(r.id)
+        const toggle=btn('',()=>{
+          if (shelf.chosen.has(r.id)) shelf.chosen.delete(r.id)
+          else shelf.chosen.add(r.id)
+          shelf.notice=''
+          this.render()
+        },'clipRow'+(order>=0?' chosen':''))
+        toggle.setAttribute('aria-pressed',String(order>=0))
+        toggle.setAttribute('aria-label','选择暂存 '+r.title)
+        const mark=label(order>=0?String(order+1):'','clipIndex')
+        const desc=row('clipText',label(r.title||r.kind,'clipTitle'),label(r.kind+' · '+(r.url?new URL(r.url).hostname:'本机文件')+' · '+Math.max(1,Math.ceil((r.expires-Date.now())/60000))+' 分钟后清理','mini'))
+        if (r.excerpt) desc.append(label(r.excerpt,'clipExcerpt'))
+        toggle.append(mark,desc)
+        if (r.thumb?.startsWith('data:image/jpeg;base64,')) {
+          const img=el('img')
+          img.src=r.thumb
+          img.alt=''
+          toggle.append(img)
+        }
+        list.append(toggle)
+      }
+      if (!shelf.rows.length) list.append(el('p','muted','暂无资料。可在任意普通网页中右键暂存。'))
+      parts.push(list)
+      if (shelf.notice) parts.push(warning(shelf.notice))
+      const use=btn(shelf.chosen.size?'预览所选 · '+shelf.chosen.size:'移除本次暂存',()=>a.chooseShelf(),'primary')
+      use.disabled=!shelf.chosen.size && !a.entries.some(e=>e.savedId)
+      parts.push(row('clipFoot',label(a.passive?'暂存会单独预览，未读取的链接默认跳过，可手动恢复。':'预览不会上传文件。','mini'),spacer(),btn('取消',close,'ghost'),use))
+    } else if (isTipOnly || clipsOnly) {
+      parts.push(row('compactBar tipOnly',logo(true),a.tip && row('tipPill',icon('check',14),label(a.tip,'tipText')),hasClips && pickClips()))
     } else if (isDeferred) {
       const sourceNames=new Set(a.entries.filter(e=>!e.skip).map(e=>e.source))
       const origin=sourceNames.size===1 ? sources.find(s=>s.id===[...sourceNames][0])?.name?.split(' / ')[0] : ''
       const count=activeCount+' 条'+(origin?' '+origin+' ':'')+'链接'
       const hint=a.passive?count+'，是否读取并附加？':count
       const preview=resolvePresentation(caps,a.presentation,a.mode.fallbackInline)
-      const form=preview.presentation==='markdown'?'Markdown 附件':'直接追加正文'
-      const disclosure=preview.notice?
+      const form=preview.presentation==='zip'?'ZIP 压缩包':preview.presentation==='markdown'?'Markdown 附件':'直接追加正文'
+      const disclosure=preview.fallback?
         preview.notice+(caps.attach?'媒体仍可能立即上传。':''):
         form+(import.meta.store?' · 视频仅附封面':'')+' · '+(a.passive || draftOnly ? '可能上传文件，不发消息。':'核对附件后自动发送。')
       const actionBtn=(a.passive || draftOnly)
@@ -155,7 +192,7 @@ export class Panel {
         label(disclosure,'microText'))
       const bar=row('compactBar firstPrompt',
         row('compactLead',mark,summary),
-        row('compactActions',btn('忽略',()=>a.skipAll(),'ghost compactBtn'),actionBtn,controls[0]))
+        row('compactActions',hasClips && pickClips(),btn('忽略',()=>a.skipAll(),'ghost compactBtn'),actionBtn,controls[0]))
       parts.push(bar)
       if (a.tip) parts.push(row('tipBar',icon('check',14),label(a.tip,'grow')))
       if (a.error) {
@@ -184,6 +221,7 @@ export class Panel {
         label('LinkContext','brand'),
         visible && label(mode,'badge tier-'+tier),
         spacer(),
+        hasClips && pickClips(),
         controls.length && row('utilGroup',...controls)
       )
       parts.push(head)
@@ -232,7 +270,7 @@ export class Panel {
       } else if (expanded && !this.small) {
         const p=a.currentPlan()
         const list=row('items')
-        for (const [i,e] of a.entries.entries()) list.append(this.item(e,i,caps,p))
+        for (const [i,e] of a.entries.entries()) list.append(this.item(e,i,memberCaps(caps,p.presentation),p))
         parts.push(list)
         if (p.selected.length) parts.push(this.presentation(p,caps))
         if (p.issues.length && !a.entries.some(e=>!e.skip && ['reading','new','permission','error','paused'].includes(e.status))) {
@@ -275,14 +313,18 @@ export class Panel {
   presentation(p,caps) {
     const a=this.app
     const doc=p.document
-    const wording=doc?doc.name+(p.files.length>1?' · 另附 '+(p.files.length-1)+' 个媒体文件':' · 正文资料'):'直接追加正文'
-    const mode=row('presentation',icon(doc?'document':'text',15),label(p.notice || wording,'grow'))
+    const zip=doc?.format==='zip'
+    const wording=zip?doc.name+' · 内含 '+doc.members.length+' 个文件':doc?doc.name+(p.files.length>1?' · 另附 '+(p.files.length-1)+' 个媒体文件':' · 正文资料'):'直接追加正文'
+    const mode=row('presentation',icon(doc?'document':'text',15),label(zip?wording:p.notice || wording,'grow'))
     if (doc) {
-      mode.append(iconButton('download','下载 '+doc.name,()=>a.backup('download',doc)),
-        btn('本次直接追加正文',()=>a.changePresentation('inline'),'link'))
+      if (!zip || !p.issues.length) mode.append(iconButton('download','下载 '+doc.name,()=>a.backup('download',doc)))
+      if (zip) mode.append(btn('本次用 Markdown',()=>a.changePresentation('markdown'),'link'))
+      mode.append(btn('本次直接追加正文',()=>a.changePresentation('inline'),'link'))
     } else if (caps.types.includes('text/markdown')) {
       mode.append(btn('本次用 Markdown',()=>a.changePresentation('markdown'),'link'))
     }
+    if (!zip && caps.zip && caps.types.includes('application/zip')) mode.append(btn('本次打包 ZIP',()=>a.changePresentation('zip'),'link'))
+    if (zip) mode.append(label(p.notice,'zipHint'))
     return mode
   }
   item(e,index,caps,p) {
@@ -290,16 +332,17 @@ export class Panel {
     const source=sources.find(r=>r.id===e.source)
     const data=e.item
     const tag=el('span','xmark')
-    if (platformGlyphs[e.source]) tag.append(icon(platformGlyphs[e.source],11))
-    else tag.textContent=source?.name.split(' / ')[0]||e.source
-    const by=label(data?.author||source?.name,'name')
+    if (ruleIcons[e.source]) tag.append(icon(ruleIcons[e.source],13))
+    else tag.textContent=source?.name?.[0]||'存'
+    tag.title=source?.name||'本机暂存'
+    const by=label(data?.author||source?.name||'暂存资料','name')
     by.title=by.textContent
     const head=row('itemHead',
       tag,
       by,
       data?.publishedAt && label(formatDate(data.publishedAt),'mini'),
       spacer(),
-      external(e.original),
+      e.original && external(data?.canonical||e.url||e.original,e.savedId?'原页':'原文'),
       btn(e.skip?'恢复':'跳过',()=>{
         a.error=''
         e.skip=!e.skip
@@ -309,21 +352,27 @@ export class Panel {
       },'link')
     )
     const box=row('item'+(e.skip?' skipped':''),head)
-    if (e.skip) {box.append(label('本次仅保留原链接。','muted skipHint'));return box}
+    if (e.skip) {box.append(label(e.savedId?'本次跳过。':'本次仅保留原链接。','muted skipHint'));return box}
+    if (p.aliases.has(e)) {
+      box.append(label('与前面的链接指向同一篇原文，已合并。','muted skipHint'))
+      return box
+    }
     const retry=()=>{a.error='';a.read(e)}
     if (e.status==='permission') {
       box.append(row('permCallout',label('允许后，扩展会通过当前浏览器访问 '+source.name+'。','muted grow'),btn('授权并读取',()=>a.authorize(e),'primary compactBtn')))
     } else if (e.status==='error' || e.status==='paused') {
       box.append(warning(e.error),row('tools',btn('重试',retry,'link')))
+    } else if (e.status==='new' && !e.timer && !e.savedId) {
+      box.append(row('tools',btn('读取并预览',retry,'link')))
     } else if (!data) {
       box.append(row('loadingRow',spin(),label(e.progress||'准备读取链接','muted')))
     } else {
-      const text=data.text || (data.assets.length?'纯媒体帖':'')
+      const text=[data.title,data.text].filter(Boolean).join('\n') || (data.assets.length?'纯媒体帖':'')
       const desc=el('div','grow')
       desc.append(el('p','text'+(e.expanded?'':' cut'),text))
       if (e.expanded) {
         for (const q of data.quotes) {
-          const quote=row('quote',row('quoteHead',label('引用帖 · '+q.author,'quoteBy'),q.url&&external(q.url,'查看出处')),el('p','text',q.text||'正文不可用'))
+          const quote=row('quote',row('quoteHead',label((q.label||'引用帖')+' · '+q.author,'quoteBy'),q.url&&external(q.url,'查看出处')),el('p','text',q.text||'正文不可用'))
           desc.append(quote)
         }
       }
@@ -337,7 +386,7 @@ export class Panel {
       }
       for (const msg of data.warnings) box.append(warning(msg))
       const bar=row('tools')
-      const selectable=data.assets.some(asset=>!import.meta.store || asset.kind!=='video' || asset.variants.length)
+      const selectable=data.assets.some(asset=>(!import.meta.store && !asset.posterOnly) || asset.kind!=='video' || asset.variants.length)
       if (selectable && data.text) bar.append(btn('仅用文字',()=>{
         for (const asset of data.assets) e.selection[asset.id]='off'
         e.approved=true
@@ -345,7 +394,7 @@ export class Panel {
         this.render()
       },'link'))
       if (data.warnings.length) bar.append(btn(e.approved?'已接受缺失项':'接受缺失项',()=>{e.approved=!e.approved;a.error='';this.render()},'link'+(e.approved?'':' acceptWarn')))
-      if (import.meta.store && p.noticeOnly.includes(e.job)) bar.append(btn(e.allowNoticeOnly?'取消仅附提示':'仅附视频提示',()=>{
+      if (p.noticeOnly.includes(e.job)) bar.append(btn(e.allowNoticeOnly?'取消仅附提示':'仅附视频提示',()=>{
         e.allowNoticeOnly=!e.allowNoticeOnly
         a.error=''
         this.render()
@@ -364,7 +413,7 @@ export class Panel {
     const v=asset.variants.find(x=>x.format===format)
     const set=val=>{e.selection[asset.id]=val;e.allowNoticeOnly=false;a.error='';this.render()}
     const selected=asset.variants.filter(x=>accepts(x,caps))
-    if (import.meta.store && asset.kind==='video') {
+    if ((import.meta.store || asset.posterOnly) && asset.kind==='video') {
       const enabled=!omitted && selected.some(x=>x.format==='cover')
       return posterCard(asset,i,enabled && format==='cover',enabled,omitted,()=>set(on?'off':'cover'))
     }
@@ -397,7 +446,7 @@ export class Panel {
     const metaRow=row('mediaMeta',info)
     const down=v||asset.variants[0]
     if (down) {
-      const file=p.files.find(f=>f.job===e.job && f.assetId===asset.id) ||
+      const file=(p.document?.members||p.files).find(f=>f.job===e.job && f.assetId===asset.id) ||
         {...down,job:e.job,name:filename(e.item,i,down,index+1,p.presentation)}
       metaRow.append(iconButton('download','下载 '+file.name,()=>a.backup('download',file)))
     }
@@ -418,9 +467,9 @@ export class Panel {
   }
   file(f,status) {
     return row('onefile',
-      row('fileIcon',icon(f.format==='markdown'?'document':'attach',13)),
+      row('fileIcon',icon(['markdown','zip'].includes(f.format)?'document':'attach',13)),
       label(f.name,'fileName grow'),
-      label((status||choices[f.format])+' · '+size(f.bytes),'fileMeta'),
+      label((status||choices[f.format])+' · '+(f.format==='zip'?'至多 ':'')+size(f.bytes),'fileMeta'),
       iconButton('download','下载 '+f.name,()=>this.app.backup('download',f))
     )
   }
@@ -429,7 +478,7 @@ export class Panel {
     const dlg=this.dialog=el('dialog')
     dlg.setAttribute('aria-label','核对本次提问')
     const targetBadge=el('span','targetPill')
-    if (platformGlyphs[a.target.id]) targetBadge.append(icon(platformGlyphs[a.target.id],13))
+    if (ruleIcons[a.target.id]) targetBadge.append(icon(ruleIcons[a.target.id],13))
     targetBadge.append(el('span','',a.target.name))
     const head=row('dialogHead',logo(),el('h2','','核对本次提问'),spacer(),targetBadge)
 
@@ -456,7 +505,9 @@ export class Panel {
     if (doc) {
       const content=el('details','docDetails')
       content.open=doc.content.length<1600
-      content.append(el('summary','','查看 '+doc.name+' 的内容'),el('pre','mdPreview',doc.content))
+      content.append(el('summary','','查看 '+doc.name+' 的内容'))
+      if (doc.members) content.append(el('pre','memberList',doc.members.map(m=>m.name+'  ·  '+size(m.bytes)).join('\n')))
+      content.append(el('pre','mdPreview',doc.content))
       scroll.append(content)
     }
     const cancel=()=>a.interrupt('已取消。没有改动原文、上传或发送。',true)

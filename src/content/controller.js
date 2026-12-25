@@ -21,6 +21,9 @@ export class Controller {
     this.task=null
     this.partial=null
     this.entries=[]
+    this.shelfCount=0
+    this.shelf=null
+    this.shelfGeneration=0
     this.drafts=new Drafts()
     this.route=location.href
     this.panel=new Panel(this)
@@ -31,15 +34,69 @@ export class Controller {
   get mode() { return effective(this.prefs,this.target.id) }
   get presentation() { return this.presentationOverride || this.mode.presentation }
   get passive() { return this.mode.mode==='ask' && this.entries.some(e=>!e.skip && !e.opted) }
-  get deferred() { return this.passive || (this.mode.mode==='auto' && this.entries.some(e=>!e.skip && !e.opted)) }
-  enabled() { return !this.destroyed && this.loaded && active(this.prefs,this.target.id) }
+  get deferred() { return !this.entries.some(e=>e.savedId && !e.skip) && (this.passive || (this.mode.mode==='auto' && this.entries.some(e=>!e.skip && !e.opted))) }
+  async refreshShelf(open=false,retry=true) {
+    if (!this.enabled() || !this.ctx) return
+    clearTimeout(this.shelfRetry)
+    if (open) this.pasteIntent=null
+    const generation=++this.shelfGeneration
+    const selected=this.entries.filter(e=>e.savedId)
+    try {
+      const data=await rpc(open || selected.length?'shelf':'shelfCount')
+      if (!this.enabled() || generation!==this.shelfGeneration) return
+      const count=Array.isArray(data)?data.length:data
+      if (!open && !selected.length && count===this.shelfCount) return
+      this.shelfCount=count
+      if (selected.length) for (const e of selected) {
+        if (!this.entries.includes(e) || data.some(r=>r.id===e.savedId)) continue
+        this.interrupt('选择的暂存已过期或移除，请核对草稿。')
+        this.dispose(e)
+        Object.assign(e,{item:null,status:'error',error:'暂存资料已过期或移除，请跳过此项。'})
+      }
+      if (open && !this.task && !this.partial && !this.unknown && !this.draftCheck) {
+        const prior=this.shelf?.chosen||new Set(selected.filter(e=>!e.skip).map(e=>e.savedId))
+        this.shelf={rows:data,chosen:new Set([...prior].filter(id=>data.some(row=>row.id===id)))}
+      }
+      this.render()
+    } catch(e) {
+      if (!this.enabled() || generation!==this.shelfGeneration) return
+      if (open && this.ctx) this.toast(failure(e))
+      else if (retry) this.shelfRetry=setTimeout(()=>this.refreshShelf(false,false),1500)
+    }
+  }
+  chooseShelf() {
+    if (!this.ctx || !this.shelf || this.task || this.partial || this.unknown || this.draftCheck) return
+    const {chosen,rows}=this.shelf
+    const links=this.entries.filter(e=>!e.savedId)
+    const skipLink=e=>chosen.size>0 && this.mode.mode==='ask' && !e.opted && e.status==='new'
+    if (links.filter(e=>!e.skip && !skipLink(e)).length+chosen.size>limits.maxLinks) {
+      this.shelf.notice='一次最多 '+limits.maxLinks+' 条资料，请减少选择。'
+      this.render()
+      return
+    }
+    for (const e of this.entries) if (e.savedId) this.dispose(e)
+    const clips=[...chosen].map(id=>rows.find(r=>r.id===id)).filter(Boolean).map(r=>({
+      savedId:r.id,key:'shelf:'+r.id,source:'shelf',url:r.url,original:r.url,status:'new',opted:true,selection:{},skip:false
+    }))
+    if (clips.length) for (const e of links) if (skipLink(e)) e.skip=true
+    this.entries=[...links,...clips]
+    this.shelf=null
+    this.dismissed=false
+    this.panel.small=false
+    this.error=this.tip=''
+    this.sync(true)
+    for (const e of clips) if (this.entries.includes(e)) this.read(e)
+    this.render()
+  }
+  enabled() { return !this.destroyed && this.loaded && active(this.prefs,this.target.id) && this.target.match(location) }
   snapshot() { return snapshot(this.ctx.editor) }
   currentPlan() {
     return plan(this.entries,this.target.capabilities(this.ctx),this.snapshot().text,this.target.attachments(this.ctx),
       this.presentation,this.mode.fallbackInline || this.presentationOverride==='inline')
   }
   changePresentation(value) {
-    if (this.task || this.partial || this.unknown || !['inline','markdown'].includes(value)) return
+    if (this.task || this.partial || this.unknown || !['inline','markdown','zip'].includes(value)) return
+    if (value==='zip' && !this.target.capabilities(this.ctx).zip) return
     this.presentationOverride=value
     this.error=''
     this.render()
@@ -57,7 +114,10 @@ export class Controller {
     for (const type of ['beforeinput','input','compositionstart','compositionend','paste','drop','change']) listen(type,e=>this.edited(e))
     listen('visibilitychange',()=>{
       if (document.hidden) this.interrupt('已离开当前标签页，任务已取消')
-      else this.sync()
+      else {
+        this.sync()
+        if (!this.task && !this.shelf && !this.partial) this.refreshShelf()
+      }
     })
     listen('pagehide',()=>this.reset())
     listen('pageshow',()=>this.sync())
@@ -66,8 +126,9 @@ export class Controller {
     listen('resize',()=>this.panel.position())
     listen('scroll',()=>this.panel.position())
     chrome.runtime.onMessage.addListener((msg,sender,respond)=>{
-      if (sender.id!==chrome.runtime.id || sender.tab || msg?.channel!=='linkcontext-event') return
+      if (this.destroyed || sender.id!==chrome.runtime.id || sender.tab || msg?.channel!=='linkcontext-event') return
       if (msg.type==='probe') respond(this.target.inspect(this.target.findEditor(),this.mode.presentation,this.mode.fallbackInline))
+      if (msg.type==='shelf') this.refreshShelf(!!this.shelf)
       if (msg.type==='progress') {
         const entry=this.entries.find(e=>e.job===msg.job && e.status==='reading')
         if (entry) {entry.progress=msg.message;this.render()}
@@ -82,38 +143,59 @@ export class Controller {
       }
     })
     chrome.storage.onChanged.addListener((changes,area)=>{
+      if (this.destroyed) return
+      if (area==='local' && this.target.optional && changes.removedPlatforms?.newValue?.includes(this.target.id)) {
+        this.shutdown()
+        return
+      }
       if (!changes.settings || area!=='local') return
       const prev=this.mode.mode
+      const comments=this.prefs.redditComments
       this.prefs=preferences(changes.settings.newValue)
       this.presentationOverride=null
       this.interrupt('发送设置或规则已改变，任务已取消')
       if (prev!==this.mode.mode && !this.partial && !this.unknown) this.clearEntries()
+      else if (comments!==this.prefs.redditComments && !this.partial && !this.unknown) {
+        this.entries=this.entries.filter(e=>{
+          if (e.source!=='reddit' || e.skip) return true
+          this.dispose(e)
+          return false
+        })
+      }
       if (!this.enabled()) this.reset()
       else {this.version='';this.sync(true);this.render()}
     })
     this.prefs=await getSettings()
+    if (this.destroyed) return
     this.loaded=true
     this.poll=setInterval(()=>{
       if (!chrome.runtime?.id) {
-        this.destroyed=true
-        clearInterval(this.poll)
-        this.life.abort()
-        this.reset()
+        this.shutdown()
         return
       }
       this.sync()
     },450)
     this.sync(true)
   }
+  shutdown() {
+    this.destroyed=true
+    clearInterval(this.poll)
+    this.life.abort()
+    this.reset()
+  }
   reset() {
     clearTimeout(this.scanTimer)
     clearTimeout(this.tipTimer)
+    clearTimeout(this.shelfRetry)
+    this.shelfGeneration++
+    this.shelfCount=0
     this.pasteIntent=null
     this.task?.ctrl.abort(stop())
     this.task=null
     this.partial=null
     this.drafts=new Drafts()
     this.draftCheck=null
+    this.shelf=null
     this.presentationOverride=null
     this.unknown=false
     this.version=''
@@ -136,6 +218,7 @@ export class Controller {
     this.entries=[]
   }
   sync(force=false) {
+    if (this.ctx && !this.target.match(location)) {this.reset(); return}
     if (!this.enabled() || !document.documentElement || this.bypass) return
     if (this.task?.requested) {this.panel.position();return}
     const next=this.target.findEditor()
@@ -145,9 +228,18 @@ export class Controller {
       this.reset()
       this.ctx=next
       this.route=location.href
+      if (next) this.refreshShelf()
       if (pending && next) this.toast('对话或提问框已切换，已取消原任务。'+(handed?'已交给原站的文件不会撤回。':''))
     }
     if (!this.ctx || this.composing) return
+    // An app can replace document-level children during hydration without
+    // changing the editor or the draft. Remount the UI without replaying
+    // any delivery. A lost review or countdown must not send in the dark.
+    if (this.panel.host && !this.panel.host.isConnected) {
+      this.panel.hide()
+      if (this.task) this.interrupt('页面已更新，已停止本次操作，请核对草稿。')
+      this.render()
+    }
     if (this.task) {
       if (!this.task.checkingText) {
         try { this.task.guard() } catch(e) { this.interrupt(failure(e)) }
@@ -169,7 +261,8 @@ export class Controller {
     const marker=JSON.stringify([caps.send,caps.types,caps.disabledTypes,caps.maxFiles,chips.map(c=>[c.id,c.name,c.failed,c.ready,c.busy])])
     if (!force && now.version===this.version && marker===this.capMarker) {this.panel.position();return}
     this.capMarker=marker
-    const {refs,check}=this.drafts.reconcile(scanLinks(now.text,now.anchors,this.prefs),chips,this.mode.mode==='auto')
+    const detected=scanLinks(now.text,now.anchors,this.prefs)
+    const {refs,check}=this.drafts.reconcile([...detected,...this.entries.filter(e=>e.savedId)],chips,this.mode.mode==='auto')
     this.draftCheck=check
     if (!refs.length || !refs.some(r=>this.entries.some(e=>e.key===r.key))) this.presentationOverride=null
     if (this.version!==now.version) {
@@ -180,15 +273,18 @@ export class Controller {
     const previous=this.entries
     this.entries=refs.map((ref,i)=>{
       const e=map.get(ref.key)
-      if (e && e.url===ref.url) return e
+      if (e && e.url===ref.url && e.openUrl===ref.openUrl) return e
       this.dismissed=false
       return {...ref,status:'new',selection:{},skip:false,expanded:false,approved:false}
     })
     previous.filter(e=>!this.entries.includes(e)).forEach(e=>this.dispose(e))
-    for (const [i,e] of this.entries.entries()) {
-      if (e.skip || e.status!=='new') continue
-      if (i>=limits.maxLinks) { e.status='error'; e.error='单次最多自动读取 '+limits.maxLinks+' 个来源，请分批处理'; continue }
-      if (this.mode.mode==='confirm' && !e.timer) e.timer=setTimeout(()=>this.read(e),520)
+    let position=0
+    for (const e of this.entries) {
+      if (e.skip) continue
+      position++
+      if (e.status!=='new') continue
+      if (position>limits.maxLinks) { e.status='error'; e.error='单次最多自动读取 '+limits.maxLinks+' 个来源，请分批处理'; continue }
+      if (!e.savedId && this.mode.mode==='confirm' && !e.timer) e.timer=setTimeout(()=>this.read(e),520)
     }
     this.render()
   }
@@ -199,7 +295,7 @@ export class Controller {
     Object.assign(e,{job,opted:true,status:'reading',progress:'正在检查站点权限',error:'',item:null,approved:false,allowNoticeOnly:false,selection:{}})
     this.render()
     try {
-      const data=await rpc('read',{job,source:e.source,url:e.url})
+      const data=await rpc('read',{job,source:e.source,url:e.url,openUrl:e.openUrl,savedId:e.savedId})
       if (job!==e.job) return
       if (data.permission) e.status='permission'
       else {
@@ -295,7 +391,7 @@ export class Controller {
   finished(op,message) {
     if (op!==this.task) return
     if (op.draft) this.drafts.remember(op.plan,op.verified)
-    const skipped=op.draft?this.entries.filter(e=>e.skip):[]
+    const skipped=op.draft?this.entries.filter(e=>e.skip && !e.savedId):[]
     this.task=null
     this.partial=null
     this.presentationOverride=null
@@ -360,6 +456,8 @@ export class Controller {
     this.interrupt('')
     if (this.partial || this.unknown) return
     for (const e of this.entries) { this.dispose(e); e.skip=true; e.status='new'; e.item=null; e.timer=null }
+    this.entries=this.entries.filter(e=>!e.savedId)
+    this.shelf=null
     this.dismissed=true
     this.error=''
     this.render()
@@ -404,7 +502,7 @@ export class Controller {
     if (this.composing || event.isComposing) return
     if (event.type==='paste' && event.isTrusted) {
       this.interrupt('已粘贴新内容，旧任务已取消')
-      if (this.mode.mode==='auto' && this.mode.trigger==='paste' && !this.unknown && !this.partial && this.canIntercept) this.armPaste(event)
+      if (this.mode.mode==='auto' && this.mode.trigger==='paste' && !this.shelf && !this.unknown && !this.partial && this.canIntercept) this.armPaste(event)
     } else if (!this.task?.checkingText || event.isTrusted) {
       if (this.task) this.interrupt('草稿已修改，已停止发送')
       if (this.pasteIntent && !['insertFromPaste','insertFromPasteAsQuotation'].includes(event.inputType) &&
@@ -423,7 +521,7 @@ export class Controller {
     const token=this.pasteIntent=uuid()
     const {editor}=this.ctx, route=this.route
     setTimeout(()=>{
-      if (this.pasteIntent!==token || this.task || !this.enabled() || route!==location.href || document.hidden || this.ctx?.editor!==editor) return
+      if (this.pasteIntent!==token || this.shelf || this.task || !this.enabled() || route!==location.href || document.hidden || this.ctx?.editor!==editor) return
       this.pasteIntent=null
       this.sync(true)
       if (this.ctx?.editor!==editor || this.snapshot().version===before.version) return
@@ -439,7 +537,8 @@ export class Controller {
     }
     if (key && (e.key!=='Enter' || e.shiftKey || e.altKey || this.composing || e.isComposing || e.keyCode===229 ||
       (this.imeEnded && performance.now()-this.imeEnded<55))) return
-    if (click && !e.target.closest?.('button,[role=button]')) return
+    if (key && this.target.shortcut==='mod-enter' && !(e.ctrlKey || e.metaKey)) return
+    if (click && !e.target.closest?.('button,[role=button]') && !this.target.maySend?.(e.target)) return
     const ctx=this.target.findEditor()
     if (!ctx) return
     const button=this.target.sendButton(ctx)
@@ -450,6 +549,7 @@ export class Controller {
     }
     if (!key && !click && (e.target!==ctx.root || (e.submitter && e.submitter!==button))) return
     this.sync()
+    if (this.shelf) {block(e);return}
     if (this.task || this.partial || this.unknown || this.draftCheck) {
       block(e)
       if (e.isTrusted && this.task?.trigger==='paste' && !this.task.started && !e.repeat) this.task.early=true

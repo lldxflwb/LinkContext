@@ -1,6 +1,7 @@
 // Render only disposable local fixtures. The real user profile is never used.
 import {harness} from '../tests/harness.mjs'
 import {link,sourceDocument} from '../tests/fixtures/x.mjs'
+import {fixtureRoute} from '../tests/fixtures/sites.mjs'
 import sharp from 'sharp'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {resolve} from 'node:path'
@@ -23,7 +24,7 @@ const documentFor=id=>sourceDocument(id)
   .replace('目标正文 video<br>逐行文字与表情<img alt="🍉">',store?'过去 12 个月的活跃用户趋势，完整演示见视频。':'演示视频记录了界面的切换过程，请留意最后的变化。')
   .replace('https://pbs.twimg.com/ext_tw_video_thumb/abc/screen.jpg','https://pbs.twimg.com/media/demo1.jpg')
   .replace('>1:20</span>',store?'>1:20</span>':'>0:04</span>')
-const h=await harness({store,scale:2,documentFor,images})
+const h=await harness({store,scale:2,documentFor,images,route:fixtureRoute,manual:true})
 try {
   const settings=await h.context.newPage()
   const save=async(page,key)=>page.screenshot({path:dir+'/'+key+'.png',fullPage:true,animations:'disabled'})
@@ -57,7 +58,7 @@ try {
   await settings.setViewportSize({width:390,height:800})
   await save(settings,'settings-phone')
   await settings.close()
-  const p=await h.newPage('chatgpt','existing')
+  const p=await h.newPage('chatgpt','existing&zip')
   await p.page.addStyleTag({content:'#decoy{display:none} main:before{content:"新对话";display:block;color:#495855;font:600 16px system-ui;padding:16px} form>button{background:#1c2328;color:white;border:0;padding:8px 17px;border-radius:20px;float:right} form{box-shadow:0 2px 12px #0001} .attached button{background:none;border:0}'})
   await p.draft((store?'从帖子和封面能看出什么趋势？ ':'帮我分析这个产品演示，重点看最后几秒。 ')+link('video'))
   await p.panel.getByText('忽略',{exact:true}).waitFor()
@@ -98,6 +99,14 @@ try {
     await p.panel.getByRole('button',{name:'下载 '+name,exact:true}).click()
     await (await download).saveAs(dir+'/example/'+name)
   }
+  await p.panel.getByText('本次打包 ZIP',{exact:true}).click()
+  await p.panel.getByText('context.zip · 内含 4 个文件').waitFor()
+  await saveArea(p,'zip')
+  await listing(p.page,'zip')
+  await p.panel.getByText('预览提问',{exact:true}).click()
+  await p.panel.locator('dialog').waitFor()
+  await saveArea(p,'zip-review',true)
+  await p.panel.locator('dialog').getByRole('button',{name:'取消'}).click()
   await p.page.emulateMedia({colorScheme:'dark'})
   await p.page.reload()
   await p.page.waitForFunction(()=>!!window.fixture)
@@ -109,4 +118,26 @@ try {
   await p.page.setViewportSize({width:390,height:850})
   await p.page.addStyleTag({content:'form{left:5vw;bottom:16px;}'})
   await save(p.page,'pictures-phone')
+  await p.page.close()
+  const doc=await h.context.newPage()
+  await doc.goto('https://example.org/manual')
+  await doc.bringToFront()
+  await doc.locator('#selection').selectText()
+  await h.worker.evaluate(()=>fixtureCapture('selection'))
+  await doc.close()
+  const shelf=await h.context.newPage()
+  await shelf.goto(h.optionsURL+'#shelf')
+  for (const [i,name] of ['月活跃用户趋势 A.jpg','月活跃用户趋势 B.jpg'].entries()) {
+    await shelf.getByLabel('选择本地图片').setInputFiles({name,mimeType:'image/jpeg',buffer:images[i]})
+    await shelf.getByText(name).waitFor()
+  }
+  await save(shelf,'shelf')
+  await listing(shelf,'shelf')
+  const q=await h.newPage('chatgpt','zip')
+  await q.page.addStyleTag({content:'#decoy{display:none} form>button{background:#1c2328;color:white;border:0;padding:8px 17px;border-radius:20px;float:right} form{box-shadow:0 2px 12px #0001}'})
+  await q.draft('对照两张趋势图，帮我核对小组记录里的结论。')
+  await q.panel.getByText('暂存 · 3',{exact:true}).click()
+  for (const i of [0,1,2]) await q.panel.locator('.clipRow').nth(i).click()
+  await saveArea(q,'clips')
+  await listing(q.page,'clips')
 } finally { await h.context.close() }

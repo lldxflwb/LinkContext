@@ -1,7 +1,7 @@
 {
   "name": "linkcontext",
-  "version": "1.2.0",
-  "description": "把链接资料带到 ChatGPT 和 Gemini 的 Chrome 扩展",
+  "version": "2.0.0",
+  "description": "把文章、帖子、代码和暂存的网页资料附加到 AI 提问",
   "type": "module",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
@@ -13,10 +13,11 @@
     "build": "node tools/build.mjs",
     "build:store": "node tools/build.mjs store",
     "build:full": "node tools/build.mjs full",
-    "test": "npm run build && npm run test:unit && npm run test:browser && npm run test:store && npm run test:layout",
+    "test": "npm run build && npm run test:unit && npm run test:browser && npm run test:store && npm run test:platforms && npm run test:layout",
     "test:unit": "node --test tests/*.test.mjs",
     "test:browser": "node tests/browser.mjs",
     "test:store": "node tests/store.mjs",
+    "test:platforms": "node tests/platforms.mjs && node tests/platforms.mjs store",
     "test:layout": "node tests/layout.mjs && node tests/layout.mjs store",
     "package": "npm run build && node tools/package.mjs",
     "test:zip": "node tests/archive.mjs"

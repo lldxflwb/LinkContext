@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {harness} from './harness.mjs'
 import {link} from './fixtures/x.mjs'
+import {examples,fixtureRoute,targets} from './fixtures/sites.mjs'
 import {checkStoreFile,editions,filesFor} from '../tools/editions.mjs'
 
 const source='LinkContext-Source.zip'
@@ -24,7 +25,8 @@ for (const zip of [source,...editions.map(e=>e.zip)]) {
   assert.ok(entries.includes('LICENSE'))
   assert.ok(raw(zip,'LICENSE').equals(license))
   if (zip===source) {
-    for (const f of ['package-lock.json','src/content/controller.js','docs/testing.md','templates/source.js','templates/target.js','tools/editions.mjs','tests/store.mjs']) assert.ok(entries.includes(f))
+    for (const f of ['package-lock.json','src/content/controller.js','docs/testing.md','templates/source.js','templates/target.js','tools/editions.mjs','tests/store.mjs',
+      'src/background/shelf.js','src/sources/sites.js','src/sources/page.js','src/targets/probe.js','src/shared/zip.js','tests/platforms.mjs','tests/platforms.test.mjs']) assert.ok(entries.includes(f))
     continue
   }
   const {dir,id}=editions.find(e=>e.zip===zip)
@@ -34,6 +36,7 @@ for (const zip of [source,...editions.map(e=>e.zip)]) {
     const bytes=raw(zip,name)
     assert.ok(bytes.equals(await readFile(join(dir,name))))
     assert.ok(bytes.equals(raw(source,dir+'/'+name)))
+    if (name.endsWith('.js')) assert.doesNotMatch(bytes.toString(),/fixtureCapture|fixtureRegister|chat\.example\.org|__LC_TEST__/)
     if (store && !name.endsWith('.png')) checkStoreFile(name,bytes.toString())
   }
   const manifest=JSON.parse(raw(zip,'manifest.json'))
@@ -56,7 +59,12 @@ for (const zip of [source,...editions.map(e=>e.zip)]) {
     assert.equal(await page.locator('input[name=mode]:checked').inputValue(),'ask')
     assert.equal(await page.locator('input[name=presentation]:checked').inputValue(),'markdown')
     assert.equal(await page.getByLabel('页面不支持文件时，直接追加正文').isChecked(),true)
-    assert.deepEqual(await page.locator('.state').allTextContents(),['当前 · 仅提示','当前 · 仅提示'])
+    assert.deepEqual(await page.locator('.state').allTextContents(),['当前 · 仅提示','当前 · 仅提示',...Array(6).fill('待授权')])
+    assert.equal(await page.locator('option[value=zip]').count(),2)
+    assert.deepEqual(await h.worker.evaluate(()=>chrome.scripting.getRegisteredContentScripts()),[])
+    await page.goto(h.optionsURL+'#get')
+    await page.getByText('10 个来源 · 单独授权').waitFor()
+    assert.deepEqual(await page.locator('.authPill').allTextContents(),Array(10).fill('待授权'))
     for (const site of ['chatgpt','gemini']) {
       const p=await h.newPage(site)
       const question='验证归档 '+link('video')
@@ -80,7 +88,7 @@ for (const zip of [source,...editions.map(e=>e.zip)]) {
     manifest.host_permissions.push(...manifest.optional_host_permissions)
     delete manifest.optional_host_permissions
     await writeFile(join(dest,'manifest.json'),JSON.stringify(manifest))
-    h=await harness({prod:true,store,prodDir:dest})
+    h=await harness({prod:true,store,prodDir:dest,route:fixtureRoute})
     await h.settings({global:'auto'})
     for (const site of ['gemini','chatgpt']) {
       const p=await h.newPage(site)
@@ -102,9 +110,41 @@ for (const zip of [source,...editions.map(e=>e.zip)]) {
       } else if (site==='gemini') assert.equal(s.uploads[0].size,h.video.length)
     }
     assert.equal(h.videoRequests.length,store?0:2)
+    const registered=await h.worker.evaluate(async()=>(await chrome.scripting.getRegisteredContentScripts()).map(t=>t.id))
+    assert.deepEqual(registered.sort(),Object.keys(targets).map(t=>'lc-'+t).sort())
+    const extra=await h.context.newPage()
+    await extra.goto('https://www.kimi.com/')
+    await extra.waitForFunction(()=>!!window.fixture)
+    await extra.evaluate(value=>fixture.setText(value),examples.wechat)
+    await extra.locator('linkcontext-preview').waitFor({state:'attached'})
+    await extra.locator('#send span').click()
+    await extra.waitForFunction(()=>fixture.sent.length===1,null,{timeout:15000})
+    assert.deepEqual(await extra.evaluate(()=>fixture.sent[0]),{text:examples.wechat,files:['post-01-image-01.jpg','context.md']})
+    await extra.close()
+    await h.settings({global:'auto',overrides:{chatgpt:{presentation:'zip'},gemini:{presentation:'zip'}}})
+    for (const site of ['chatgpt','gemini']) {
+      const p=await h.newPage(site,'zip')
+      const text=examples.xhsShort+' '+examples.file
+      await p.draft(text)
+      await p.send.click()
+      await p.page.waitForFunction(()=>fixture.sent.length===1,null,{timeout:20000})
+      const s=await p.read()
+      assert.equal(s.uploads.length,1)
+      assert.deepEqual(s.sent[0].files,['context.zip'])
+      assert.equal(s.sent[0].text,text)
+      const path=join(dest,'verified-'+site+'.zip')
+      await writeFile(path,Buffer.from(s.uploads[0].archive,'base64'))
+      execFileSync('unzip',['-tq',path])
+      const doc=raw(path,'context.md').toString()
+      assert.match(doc,/小红书正文[\s\S]*line2\n> line3/)
+      assert.doesNotMatch(doc,/xsec_token|xhscdn\.com/)
+      for (const name of ['post-01-image-01.jpg','post-01-image-02.jpg']) assert.ok(raw(path,name).equals(h.jpeg))
+      await rm(path)
+    }
+    assert.equal(h.videoRequests.length,store?0:2)
     assert.deepEqual(h.errors,[])
     assert.deepEqual(h.unmatched,[])
-    console.log(zip,'通过 · 权限、许可、设置页、默认行为和两种模拟平台的实际归档脚本')
+    console.log(zip,'通过 · 权限、许可、默认设置、动态平台、Kimi、ChatGPT 与 Gemini 实际归档脚本、ZIP 解压')
   } finally {
     await h?.context.close()
     await rm(dest,{recursive:true,force:true})

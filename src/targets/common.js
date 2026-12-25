@@ -4,14 +4,16 @@ import {samplePlan,forms} from '../shared/plan.js'
 import {limits,until} from '../shared/util.js'
 
 export function createTarget(meta,spec) {
-  const findEditor=()=>current(spec.root,spec.editor)
+  const findEditor=spec.locate||(()=>current(spec.root,spec.editor))
   const sendButton=ctx=>{
     const buttons=[...ctx.root.querySelectorAll(spec.button)].filter(visible)
-    return buttons.find(b=>{
+    const valid=buttons.filter(b=>{
       const label=[b.getAttribute('aria-label'),b.getAttribute('data-testid'),b.title,b.getAttribute('mattooltip')].join(' ')
       if (/stop|cancel|voice|speech|microphone|dictat|停止|中止|语音|取消|麦克风|录音|听写/i.test(label)) return false
       return spec.validButton(b,label)
-    }) || null
+    })
+    if (meta.optional && valid.length!==1) return null
+    return valid[0]||null
   }
   function capabilities(ctx) {
     const fields=fileInputs(ctx.root,true)
@@ -20,11 +22,12 @@ export function createTarget(meta,spec) {
     const disabledTypes=spec.types.filter(type=>!types.includes(type) && fields.some(el=>supports(el,type)))
     const video=import.meta.store?[]:spec.video.filter(fmt=>types.includes(fmt==='mp4'?'video/mp4':'image/jpeg'))
     const send=!!sendButton(ctx) && !ctx.editor.closest('dialog,[role="dialog"]')
-    return {types,disabledTypes,video,maxFiles:spec.maxFiles,maxImage:limits.image,maxVideo:limits.video,maxText:60000,
-      attach:types.length>0,send,ready:usable(sendButton(ctx)),text:ctx.editor.isContentEditable}
+    return {types,disabledTypes,video,zip:spec.zip,maxFiles:spec.maxFiles,maxImage:limits.image,maxVideo:limits.video,maxText:60000,
+      attach:types.length>0,send,ready:usable(sendButton(ctx)),text:ctx.editor.isContentEditable||ctx.editor.matches('textarea')}
   }
   const target={
-    ...meta,findEditor,sendButton,capabilities,snapshot,attachments,appendText,
+    ...meta,findEditor,sendButton,capabilities,snapshot,attachments,appendText,shortcut:spec.shortcut,
+    maySend:node=>!!node?.closest?.(spec.button),
     async attachFiles(ctx,files,callback) {
       // Hand one file to the site, then wait for a verified chip before continuing.
       for (const file of files) { deliver(ctx,file); await callback(file) }

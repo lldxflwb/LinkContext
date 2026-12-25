@@ -39,11 +39,12 @@ export function validHeader(b,mime) {
   if (mime==='image/png') return b[0]===137 && has('PNG\r\n\x1a\n',1)
   if (mime==='image/gif') return has('GIF89a') || has('GIF87a')
   if (mime==='image/webp') return has('RIFF') && has('WEBP',8)
+  if (mime==='image/avif') return has('ftyp',4) && has('avif',8)
   if (!import.meta.store && mime==='video/mp4') return has('ftyp',4) && !['avif','heic','mif1'].some(tag=>has(tag,8))
   return false
 }
 
-async function fetchLimited(url,types,max,signal,timeout) {
+export async function fetchLimited(url,types,max,signal,timeout) {
   check(signal)
   const combined=AbortSignal.any([signal,AbortSignal.timeout(timeout)])
   const response=await fetch(url,{signal:combined,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store'})

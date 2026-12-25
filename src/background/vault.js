@@ -31,12 +31,13 @@ export async function save(blob,ctx,format) {
 }
 // A completed read survives service-worker sleep. This receipt contains no
 // draft text, post URL or instruction to replay an action.
-export function receipt({job,owner,tab,source}) {
-  return run(true,s=>s.add({ref:job,job,owner,tab,source,expires:Date.now()+limits.ttl}))
+export function receipt({job,owner,tab,source,savedId,redditComments}) {
+  return run(true,s=>s.add({ref:job,job,owner,tab,source,savedId,comments:source==='reddit' && !!redditComments,expires:Date.now()+limits.ttl}))
 }
-export async function isLive(job,ctx) {
+export async function isLive(job,ctx,prefs) {
   const r=await run(false,s=>s.get(job.id))
-  return r && r.job===job.id && r.owner===ctx.owner && r.tab===ctx.tab && r.source===job.source && r.expires>Date.now()
+  return r && r.job===job.id && r.owner===ctx.owner && r.tab===ctx.tab && r.source===job.source && r.savedId===job.savedId &&
+    (r.source!=='reddit' || r.comments===prefs.redditComments) && r.expires>Date.now()
 }
 export async function load(ref,ctx) {
   const row=await run(false, s=>s.get(ref))

@@ -135,7 +135,7 @@ export async function testMarkdown({h,run,open,display,button,ready,sent,untouch
     await p.page.evaluate(()=>{fixture.chip('context.md')})
     await p.draft(link('text'))
     await p.send.click()
-    await display(p.panel,'草稿中已有 Markdown 资料')
+    await display(p.panel,'草稿中已有资料文件')
     await untouched(p,link('text'))
     assert.equal(h.visits.length,before)
     await button(p.panel,'另附一份资料').click()
