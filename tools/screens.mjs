@@ -5,6 +5,7 @@ import sharp from 'sharp'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {resolve} from 'node:path'
 const dir=resolve(process.argv[2] || '.work/preview')
+const store=process.argv[3]==='store'
 await mkdir(dir,{recursive:true})
 // Synthetic local charts stand in for a sample post. Capture the extension
 // directly from the browser with no account, conversation or external asset.
@@ -19,11 +20,22 @@ const images=await Promise.all([
 }))
 const documentFor=id=>sourceDocument(id)
   .replace('目标正文 multi<br>逐行文字与表情<img alt="🍉">','这是三组产品过去 12 个月的活跃用户趋势。<br>每一根柱子代表一个月，三个产品采用同样的统计口径。')
-  .replace('目标正文 video<br>逐行文字与表情<img alt="🍉">','演示视频记录了界面的切换过程，请留意最后的变化。')
-const h=await harness({scale:2,documentFor,images})
+  .replace('目标正文 video<br>逐行文字与表情<img alt="🍉">',store?'过去 12 个月的活跃用户趋势，完整演示见视频。':'演示视频记录了界面的切换过程，请留意最后的变化。')
+  .replace('https://pbs.twimg.com/ext_tw_video_thumb/abc/screen.jpg','https://pbs.twimg.com/media/demo1.jpg')
+  .replace('>1:20</span>',store?'>1:20</span>':'>0:04</span>')
+const h=await harness({store,scale:2,documentFor,images})
 try {
   const settings=await h.context.newPage()
   const save=async(page,key)=>page.screenshot({path:dir+'/'+key+'.png',fullPage:true,animations:'disabled'})
+  const listing=async(page,key)=>{
+    if (!store) return
+    await mkdir(dir+'/listing',{recursive:true})
+    const prior=page.viewportSize()
+    await page.setViewportSize({width:1280,height:800})
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
+    await page.screenshot({path:dir+'/listing/'+key+'.png',scale:'css',animations:'disabled'})
+    await page.setViewportSize(prior)
+  }
   async function saveArea(p,key,dialog=false) {
     const a=await p.panel.locator(dialog?'dialog':'.sheet').boundingBox()
     const b=dialog?a:await p.page.locator('form').boundingBox()
@@ -34,9 +46,11 @@ try {
   await settings.goto(h.optionsURL)
   await settings.getByText('测试获取规则').waitFor()
   await save(settings,'source')
+  await listing(settings,'source')
   await settings.getByRole('link',{name:'附加',exact:true}).click()
   await settings.getByText('全局附加方式').waitFor()
   await save(settings,'settings')
+  await listing(settings,'settings')
   await settings.locator('.formatSettings').screenshot({path:dir+'/format.png',animations:'disabled'})
   await settings.emulateMedia({colorScheme:'dark'})
   await save(settings,'settings-dark')
@@ -45,12 +59,13 @@ try {
   await settings.close()
   const p=await h.newPage('chatgpt','existing')
   await p.page.addStyleTag({content:'#decoy{display:none} main:before{content:"新对话";display:block;color:#495855;font:600 16px system-ui;padding:16px} form>button{background:#1c2328;color:white;border:0;padding:8px 17px;border-radius:20px;float:right} form{box-shadow:0 2px 12px #0001} .attached button{background:none;border:0}'})
-  await p.draft('帮我分析这个产品演示，重点看最后几秒。 '+link('video'))
+  await p.draft((store?'从帖子和封面能看出什么趋势？ ':'帮我分析这个产品演示，重点看最后几秒。 ')+link('video'))
   await p.panel.getByText('忽略',{exact:true}).waitFor()
   await saveArea(p,'hint')
   await h.settings({global:'confirm'})
   await p.panel.getByText('重新读取',{exact:true}).waitFor({timeout:14000})
   await saveArea(p,'video')
+  await listing(p.page,'video')
   const data=await h.worker.evaluate(async()=>{
     const db=await new Promise(r=>{const q=indexedDB.open('linkcontext-tmp');q.onsuccess=()=>r(q.result)})
     const rows=await new Promise(r=>{const q=db.transaction('files').objectStore('files').getAll();q.onsuccess=()=>r(q.result)})
@@ -61,10 +76,17 @@ try {
     for(let i=0;i<raw.length;i+=8192) str+=String.fromCharCode(...raw.subarray(i,i+8192))
     return btoa(str)
   })
-  if(data) await writeFile(dir+'/frames.jpg',Buffer.from(data,'base64'))
+  if (data) await writeFile(dir+(store?'/post-01-cover-01.jpg':'/frames.jpg'),Buffer.from(data,'base64'))
+  if (store) {
+    const download=p.page.waitForEvent('download')
+    await p.panel.getByRole('button',{name:'下载 context.md',exact:true}).click()
+    await (await download).saveAs(dir+'/video-context.md')
+    await p.page.waitForTimeout(250)
+  }
   await p.send.click()
   await p.panel.locator('dialog').waitFor()
   await saveArea(p,'review',true)
+  await listing(p.page,'review')
   await p.panel.locator('dialog').getByRole('button',{name:'取消'}).click()
   const question='这三个产品的增长趋势有什么区别？ '+link('multi')
   await p.draft(question)
@@ -83,6 +105,7 @@ try {
   await p.draft(question)
   await p.panel.getByText('1 条资料 · 4 个附件').waitFor()
   await saveArea(p,'pictures-dark')
+  await listing(p.page,'pictures-dark')
   await p.page.setViewportSize({width:390,height:850})
   await p.page.addStyleTag({content:'form{left:5vw;bottom:16px;}'})
   await save(p.page,'pictures-phone')

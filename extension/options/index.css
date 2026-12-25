@@ -893,6 +893,9 @@ footer{
   margin-top:2px;
   flex:none;
 }
+.privacyDetails{margin-top:6px;color:var(--ink-2)}
+.privacyDetails summary{display:list-item;width:fit-content;color:var(--ink-2)}
+.privacyDetails p{margin-top:7px;max-width:72ch}
 
 /* Narrow Viewports */
 @media(max-width:680px){

@@ -4,7 +4,8 @@ import {link} from './fixtures/x.mjs'
 import {writeFile} from 'node:fs/promises'
 const viewports=[[320,650],[360,740],[390,850],[540,720],[620,750],[768,680],[1024,768],[1280,800],[1440,900],[1170,440]]
 const report=[]
-const h=await harness()
+const store=process.argv[2]==='store'
+const h=await harness({store})
 let scheme
 async function check(page,state) {
   for(const [width,height] of viewports) {
@@ -27,7 +28,7 @@ async function check(page,state) {
         const target=document.querySelector('form').getBoundingClientRect()
         if (rect.bottom>target.top && rect.top<target.bottom) out.push('遮挡提问框')
       }
-      const elements=surface.querySelectorAll('select,button,input,a,.tierTitle,.compactHint,.mediaNote,.fileName,.tierFlow')
+      const elements=surface.querySelectorAll('select,button,input,a,.tierTitle,.compactHint,.mediaNote,.fileName,.tierFlow,.posterState,.posterTitle,.reviewVideo,.version')
       for (const el of elements) {
         if (!el.getClientRects().length) continue
         const r=el.getBoundingClientRect()
@@ -98,7 +99,7 @@ try {
   for (scheme of ['light','dark']) await exercise()
 } finally {
   await h.context.close()
-  await writeFile('.work/layout-results.json',JSON.stringify(report,null,2))
+  await writeFile(store?'.work/layout-store-results.json':'.work/layout-results.json',JSON.stringify(report,null,2))
 }
-console.log('视口布局测试',report.filter(x=>!x.issue.length).length+'/'+report.length)
+console.log(store?'图文版':'完整版','视口布局测试',report.filter(x=>!x.issue.length).length+'/'+report.length)
 assert.equal(report.filter(x=>x.issue.length).length,0)

@@ -196,7 +196,7 @@ export class Controller {
     if (!this.enabled() || !this.entries.includes(e) || e.skip) return
     this.dispose(e)
     const job=uuid()
-    Object.assign(e,{job,opted:true,status:'reading',progress:'正在检查站点权限',error:'',item:null,approved:false,selection:{}})
+    Object.assign(e,{job,opted:true,status:'reading',progress:'正在检查站点权限',error:'',item:null,approved:false,allowNoticeOnly:false,selection:{}})
     this.render()
     try {
       const data=await rpc('read',{job,source:e.source,url:e.url})
@@ -305,7 +305,7 @@ export class Controller {
     this.dismissed=!!skipped.length
     this.version=''
     this.route=location.href
-    this.toast(message)
+    this.toast([message,op.plan.videoNotice].filter(Boolean).join(' '))
     this.sync(true)
   }
   retryPartial() {

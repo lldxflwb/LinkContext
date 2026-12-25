@@ -16,6 +16,10 @@ export type Asset = {
   variants: Variant[]
   thumbnail?: string
   problem?: string
+  /** Total duration in seconds, only when exposed by the post. */
+  duration?: number
+  /** A poster URL was present but it did not yield a valid still image. */
+  posterUnavailable?: boolean
 }
 export type ContextItem = {
   id: string

@@ -254,6 +254,20 @@ try {
     assert.equal(receipt.files.length,1)
     assert.ok(receipt.text.includes(receipt.files[0]))
   })
+  await run('完整版 · ChatGPT 预览保持拼图，手动下载的 MP4 与原文件逐字节相同',async()=>{
+    const p=await open('chatgpt','confirm','',{})
+    const before=h.media.length
+    await p.draft(askText('video'))
+    await ready(p)
+    const download=p.page.waitForEvent('download')
+    await p.panel.getByRole('button',{name:/下载 MP4 ·/}).click()
+    const file=await download
+    assert.equal(file.suggestedFilename(),'post-01-video-01.mp4')
+    assert.ok((await readFile(await file.path())).equals(h.video))
+    assert.equal(h.media.slice(before).filter(url=>new URL(url).hostname==='video.twimg.com').length,1)
+    assert.equal(await p.panel.getByLabel('媒体 1 的形式').inputValue(),'frames')
+    await untouched(p,askText('video'))
+  })
   await run('Gemini · 页面不支持 MP4 时选本地拼图',async()=>{
     const p=await open('gemini','auto','noVideo')
     await p.draft(link('video'))

@@ -2,7 +2,8 @@ import {normalizeX,xRule} from './x-rule.js'
 import {fetchPublic,fetchMedia,photoCandidates,validateMedia} from '../background/network.js'
 import {fromTab} from '../background/source-tab.js'
 import {save} from '../background/vault.js'
-import {localMedia} from '../background/offscreen.js'
+import {previewMedia,readVideo} from './x-video.js'
+import {imageThumbnail,stillPoster} from '../background/images.js'
 import {check,limits,failure} from '../shared/util.js'
 
 function entities(text) {
@@ -45,46 +46,38 @@ async function getAsset(raw,index,ctx,budget) {
     for (const url of [...new Set(urls)].slice(0,4)) {
       check(signal)
       try {
-        const blob=await fetchMedia(url,kind,signal,budget.remaining)
+        let blob=await fetchMedia(url,kind,signal,budget.remaining)
+        if (import.meta.store && format==='cover') {
+          blob=await stillPoster(blob)
+          if (blob.size>Math.min(limits.image,budget.remaining)) throw Error('封面超过本地处理上限')
+        }
         check(signal)
         const v=await save(blob,ctx,format)
         budget.remaining-=blob.size
         result.variants.push(v)
+        if (import.meta.store) {
+          try { result.thumbnail=await imageThumbnail(blob) }
+          catch { check(signal) }
+        }
         return v
       } catch(e) { last=e;check(signal) }
     }
     throw last || Error('原帖缺少可读取的媒体地址')
   }
-  const preview=async variant=>{
-    try { result.thumbnail=await localMedia('thumbnail',variant.fileRef,ctx) }
-    catch { check(signal) }
-  }
   if (raw.kind==='image') {
     try {
       const photo=await get(photoCandidates(raw.url),'image','original')
-      await preview(photo)
+      if (!import.meta.store) await previewMedia(photo,result,ctx)
     } catch(e) { result.problem='图片读取失败，'+failure(e) }
     return result
   }
-  const mp4s=raw.urls.filter(u=>validateMedia(u,'video'))
-  try {
-    const mp4=await get(mp4s,'video','mp4')
-    ctx.progress('正在本机制作时间戳拼图')
-    const {preview:thumb,variant}=await localMedia('frames',mp4.fileRef,ctx)
-    result.variants.push(variant)
-    result.thumbnail=thumb
-    budget.remaining-=variant.bytes
-  } catch(e) {
-    check(signal)
-    result.problem=result.variants.length ? '无法生成取帧图，'+failure(e) : '未取得 MP4，'+failure(e)
-  }
-  if (!result.thumbnail && validateMedia(raw.poster,'image')) {
-    try {
-      const poster=await get([raw.poster],'image','cover')
-      await preview(poster)
-      if (!result.variants.some(v=>v.format==='mp4')) result.problem='仅封面，未取得原视频。请手动选择。'
-    } catch { check(signal) }
-  }
+  if (Number.isSafeInteger(raw.duration) && raw.duration>0 && raw.duration<=86400) result.duration=raw.duration
+  if (import.meta.store) {
+    if (validateMedia(raw.poster,'image')) {
+      try { await get([raw.poster],'image','cover') }
+      catch { check(signal);result.posterUnavailable=true }
+    }
+  } else await readVideo(raw,result,ctx,budget,get)
   return result
 }
 

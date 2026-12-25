@@ -3,6 +3,7 @@ import {el,row,btn,icon,iconButton,external,select} from '../shared/view.js'
 import {choices,forms,accepts,pick,filename,resolvePresentation} from '../shared/plan.js'
 import {sources} from '../shared/registry.js'
 import {rpc,size,formatDate} from '../shared/util.js'
+import {durationLabel} from '../shared/video-note.js'
 
 function theme(editor) {
   for (let node=editor;node;node=node.parentElement) {
@@ -22,6 +23,32 @@ const warning=text=>{
 }
 const logo=(small=false)=>row('logo'+(small?' sm':''),icon('brand',small?14:15))
 const platformGlyphs={chatgpt:'chatgpt',gemini:'gemini',x:'x'}
+
+function posterCard(asset,i,on,enabled,omitted,toggle) {
+  const time=durationLabel(asset.duration)
+  const title='含视频'+(time?' · '+time:'')
+  const hasCover=asset.variants.some(v=>v.format==='cover')
+  const state=on?'仅附静态封面':enabled?'未选封面':omitted?'此页不接收封面':
+    asset.posterUnavailable?'封面读取失败':hasCover?'封面暂不可用':'原帖未提供封面'
+  const card=row('posterCard'+(on?' on':''))
+  const thumb=enabled?btn('',toggle,'posterThumb'):row('posterThumb')
+  if (enabled) {
+    thumb.setAttribute('aria-label','选择第 '+(i+1)+' 项视频封面')
+    thumb.setAttribute('aria-pressed',String(on))
+    thumb.title=on?'取消附加封面':'附加静态封面'
+  }
+  if (asset.thumbnail?.startsWith('data:image/jpeg;base64,')) {
+    const img=el('img')
+    img.src=asset.thumbnail
+    img.alt='视频静态封面'
+    thumb.append(img)
+  } else thumb.append(icon('video',21))
+  if (enabled) thumb.append(row('check',on?icon('check',12):null))
+  const text=row('posterInfo',label(title,'posterTitle'),label(state,'posterState'),
+    label(on?'图文版无法附加视频。':'仅附视频提示，不附加视频。','mediaNote'))
+  card.append(thumb,text)
+  return row('mediaWrap',card)
+}
 
 function tierKey(app,draftOnly) {
   if (draftOnly && !app.task && !app.passive) return 'ask'
@@ -117,7 +144,7 @@ export class Panel {
       const form=preview.presentation==='markdown'?'Markdown 附件':'直接追加正文'
       const disclosure=preview.notice?
         preview.notice+(caps.attach?'媒体仍可能立即上传。':''):
-        form+' · '+(a.passive || draftOnly ? '可能上传文件，不发消息。':'核对附件后自动发送。')
+        form+(import.meta.store?' · 视频仅附封面':'')+' · '+(a.passive || draftOnly ? '可能上传文件，不发消息。':'核对附件后自动发送。')
       const actionBtn=(a.passive || draftOnly)
         ? btn('读取并附加到草稿',()=>a.begin('draft'),'primary compactBtn')
         : btn('提前预览',()=>a.begin('preview'),'secondary compactBtn')
@@ -140,7 +167,7 @@ export class Panel {
     } else if (isCollapsed) {
       parts.push(row('compactBar',
         row('compactLead',logo(true),label('LinkContext','brand'),label(mode,'badge tier-'+tier)),
-        label(activeCount?activeCount+' 条链接':'已跳过','compactHint'),
+        label(a.currentPlan().videoNotice || (activeCount?activeCount+' 条链接':'已跳过'),'compactHint'),
         row('utilGroup',...controls)
       ))
       if (a.tip) parts.push(row('tipBar',icon('check',14),label(a.tip,'grow')))
@@ -167,6 +194,7 @@ export class Panel {
         if (!task.requested) status.append(btn('取消',()=>a.cancel(),'secondary compactBtn'))
         const box=row('taskBox',status)
         if (task.plan?.notice) box.append(row('taskSub',icon('info',12),label(task.plan.notice,'microText')))
+        if (task.plan?.videoNotice) box.append(row('taskSub',icon('video',12),label(task.plan.videoNotice,'microText')))
         if (task.handed) box.append(row('taskSub',icon('info',12),label('文件已交给平台，取消不会撤回。','microText')))
         if (task.phase==='reading') {
           const p=[...new Set(a.entries.filter(e=>!e.skip && e.status==='reading').map(e=>e.progress).filter(Boolean))]
@@ -309,14 +337,20 @@ export class Panel {
       }
       for (const msg of data.warnings) box.append(warning(msg))
       const bar=row('tools')
-      if (data.assets.length && data.text) bar.append(btn('仅用文字',()=>{
+      const selectable=data.assets.some(asset=>!import.meta.store || asset.kind!=='video' || asset.variants.length)
+      if (selectable && data.text) bar.append(btn('仅用文字',()=>{
         for (const asset of data.assets) e.selection[asset.id]='off'
         e.approved=true
         a.error=''
         this.render()
       },'link'))
       if (data.warnings.length) bar.append(btn(e.approved?'已接受缺失项':'接受缺失项',()=>{e.approved=!e.approved;a.error='';this.render()},'link'+(e.approved?'':' acceptWarn')))
-      if (data.assets.length) bar.append(btn('恢复推荐',()=>{e.selection={};e.approved=false;a.error='';this.render()},'link'))
+      if (import.meta.store && p.noticeOnly.includes(e.job)) bar.append(btn(e.allowNoticeOnly?'取消仅附提示':'仅附视频提示',()=>{
+        e.allowNoticeOnly=!e.allowNoticeOnly
+        a.error=''
+        this.render()
+      },'link'))
+      if (selectable) bar.append(btn('恢复推荐',()=>{e.selection={};e.approved=false;e.allowNoticeOnly=false;a.error='';this.render()},'link'))
       bar.append(spacer(),btn('重新读取',retry,'link mutedLink'))
       box.append(bar)
     }
@@ -328,8 +362,12 @@ export class Panel {
     const format=e.selection[asset.id]||pick(asset,caps)
     const on=!['off','missing'].includes(format)
     const v=asset.variants.find(x=>x.format===format)
-    const set=val=>{e.selection[asset.id]=val;a.error='';this.render()}
+    const set=val=>{e.selection[asset.id]=val;e.allowNoticeOnly=false;a.error='';this.render()}
     const selected=asset.variants.filter(x=>accepts(x,caps))
+    if (import.meta.store && asset.kind==='video') {
+      const enabled=!omitted && selected.some(x=>x.format==='cover')
+      return posterCard(asset,i,enabled && format==='cover',enabled,omitted,()=>set(on?'off':'cover'))
+    }
     const toggle=btn('',()=>set(on?'off':(pick(asset,caps)!=='missing'?pick(asset,caps):selected[0]?.format||'off')),'thumb')
     toggle.title=asset.alt||'媒体 '+(i+1)
     toggle.setAttribute('aria-label','选择第 '+(i+1)+' 项媒体')
@@ -341,12 +379,12 @@ export class Panel {
       img.alt=asset.alt||''
       toggle.append(img)
     } else toggle.append(row('thumbEmpty',icon(asset.kind==='video'?'video':'image',22)))
-    if (asset.kind==='video') toggle.append(el('span','mediaKind','视频'))
+    if (!import.meta.store && asset.kind==='video') toggle.append(el('span','mediaKind',durationLabel(asset.duration)||'视频'))
     toggle.append(row('check',on?icon('check',12):null))
 
     const info=el('div','mediaInfo')
     if (omitted) info.append(label('此页不接收此文件','mediaLabel'))
-    else if (asset.kind==='video' || format==='missing') {
+    else if ((!import.meta.store && asset.kind==='video') || format==='missing') {
       const opts=asset.variants.map(x=>[x.format,choices[x.format]+(accepts(x,caps)?'':' · 不支持'),!accepts(x,caps)])
       if (format==='missing') opts.unshift(['missing','请选择',true])
       opts.push(['off','不附加'])
@@ -354,8 +392,8 @@ export class Panel {
     } else info.append(label(on?'原图':'未选','mediaLabel'))
     if (v) info.append(el('span','mediaSize',size(v.bytes)))
 
-    if (asset.kind==='video' && e.item.assets.length===1) info.prepend(label('视频形式','mediaLabel'))
-    if (format==='frames' && e.item.assets.length===1) info.append(el('p','mediaNote','无声音，非完整视频'))
+    if (!import.meta.store && asset.kind==='video' && e.item.assets.length===1) info.prepend(label('视频形式','mediaLabel'))
+    if (!import.meta.store && format==='frames' && e.item.assets.length===1) info.append(el('p','mediaNote','无声音，非完整视频'))
     const metaRow=row('mediaMeta',info)
     const down=v||asset.variants[0]
     if (down) {
@@ -367,7 +405,14 @@ export class Panel {
     const wrap=row('mediaWrap',box)
     if (omitted) wrap.append(el('p','mediaNote','正文将注明该媒体未附加。'))
     if (asset.problem) wrap.append(warning(asset.problem))
-    if (format==='frames' && e.item.assets.length>1) wrap.append(el('p','mediaNote','无声音，非完整视频'))
+    if (!import.meta.store && format==='frames' && e.item.assets.length>1) wrap.append(el('p','mediaNote','无声音，非完整视频'))
+    if (!import.meta.store && asset.kind==='video' && down?.format!=='mp4') {
+      const clip=asset.variants.find(x=>x.format==='mp4')
+      if (clip) {
+        const file={...clip,job:e.job,name:filename(e.item,i,clip,index+1,p.presentation)}
+        info.append(btn('下载 MP4 · '+size(clip.bytes),()=>a.backup('download',file),'link originalClip'))
+      }
+    }
     if (e.expanded && asset.alt) wrap.append(el('p','mediaNote altText',asset.alt))
     return wrap
   }
@@ -401,6 +446,7 @@ export class Panel {
     question.setAttribute('autofocus','')
     const scroll=row('dialogScroll',
       task.plan.notice && warning(task.plan.notice),
+      task.plan.videoNotice && row('reviewVideo',icon('video',15),label(task.plan.videoNotice,'muted')),
       el('p','label',task.plan.document?'原提问 · 保持不变':'完整提问'),
       question,
       el('p','label','附件清单 · '+total),

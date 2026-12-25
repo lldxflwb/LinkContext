@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="icon" href="../icons/48.png">
+  <title>LinkContext · 规则与发送设置</title>
+  <link rel="stylesheet" href="index.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="bar">
+      <div class="identity">
+        <img src="../icons/mark.svg" width="28" height="28" alt="">
+        <span class="wordmark">LinkContext</span>
+      </div>
+      <div class="barRight">
+        <span class="savedWrap"><span class="savedDot" aria-hidden="true"></span><span id="saved" role="status">偏好仅保存在本机</span></span>
+        <span class="version" id="version"></span>
+      </div>
+    </div>
+  </header>
+  <main>
+    <section class="masthead">
+      <div class="title">
+        <h1>链接上下文</h1>
+        <p id="edition-summary"></p>
+      </div>
+      <nav class="segNav" aria-label="规则类型">
+        <a href="#get" id="nav-get">获取</a>
+        <a href="#attach" id="nav-attach">附加</a>
+      </nav>
+    </section>
+    <div id="body"></div>
+    <footer>
+      <span id="privacy" class="privacyIcon"></span>
+      <div>
+        <p>只处理你有权使用和分享的资料。加入草稿时，聊天平台就可能开始上传附件。</p>
+        <details class="privacyDetails">
+          <summary>查看数据使用与清理方式</summary>
+          <p>扩展在当前提问框识别链接，核对已有附件和发送状态。默认点击后才读取。启用自动读取或发送后，会按所选时机访问来源并处理草稿。</p>
+          <p>授权后会用当前浏览器登录态打开 X 原帖，读取主帖、引用和媒体信息。X 可能记录浏览。扩展不读取登录凭据，也不把完整问题交给 X。</p>
+          <p id="edition-privacy"></p>
+          <p>预览仅在本机显示。附加时，资料会交给当前的 ChatGPT 或 Gemini 网页。取消无法撤回已交付的内容。扩展没有自己的云端服务，不记录对话历史。</p>
+          <p>偏好保存在本机。临时文件随任务清理，最长有效 15 分钟。可在「获取」中移除授权，下载的副本和平台收到的数据需另行管理。</p>
+        </details>
+      </div>
+    </footer>
+  </main>
+  <script src="index.js"></script>
+</body>
+</html>

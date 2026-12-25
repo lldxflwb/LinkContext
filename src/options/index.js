@@ -4,6 +4,7 @@ import {rpc,failure,uuid,size,limits} from '../shared/util.js'
 import {download} from '../shared/parts.js'
 import {filename,forms} from '../shared/plan.js'
 import {matchLink} from '../shared/links.js'
+import {durationLabel} from '../shared/video-note.js'
 
 const body=document.querySelector('#body')
 const saved=document.querySelector('#saved')
@@ -12,7 +13,13 @@ const getTab=document.querySelector('#nav-get'),attachTab=document.querySelector
 getTab.prepend(icon('link',15))
 attachTab.prepend(icon('attach',15))
 document.querySelector('#privacy').append(icon('shield',15))
-document.querySelector('#version').textContent='v'+chrome.runtime.getManifest().version
+document.querySelector('#version').textContent=(import.meta.store?'图文版':'完整版')+' · v'+chrome.runtime.getManifest().version
+document.querySelector('#edition-summary').textContent=import.meta.store?
+  '附加原帖文字与图片。遇到视频会标明未附加，并尽量提供静态封面和时长。':
+  '把原帖的文字、图片和视频资料带入提问。'
+document.querySelector('#edition-privacy').textContent=import.meta.store?
+  '图文版只请求图片和页面已有的静态封面，读取可用的时长。扩展不请求视频流。X 网页自身可能预加载媒体。主帖超时才尝试 X 的公开摘要。':
+  '完整版会请求图片和可用的 MP4，在本机生成取帧拼图。主帖超时才尝试 X 的公开摘要。'
 
 let prefs,saveTimer
 const sessions=new Map(), inputValues=new Map()
@@ -29,7 +36,7 @@ const timings=[['send','按发送键时'],['paste','粘贴链接后 · 倒计时
 const presentations=[['markdown','Markdown 附件'],['inline','直接追加正文']]
 const tierDefs=[
   ['ask','01 手动','ask','仅提示是否附加','点击后读取并加入草稿','只在输入框旁提示。忽略提示就能照常发送。'],
-  ['confirm','02 核对','eye','先读取，确认后附加','自动读取，保留预览','可选图或切换视频形式，再决定加入草稿或发送。'],
+  ['confirm','02 核对','eye','先读取，确认后附加','自动读取，保留预览',import.meta.store?'可选择图片和静态封面，再决定加入草稿或发送。':'可选图或切换视频形式，再决定加入草稿或发送。'],
   ['auto','03 自动','bolt','发送时自动附加','无需再次确认','默认按发送键时读取并附加。资料不全时暂停。']
 ]
 const brandIcons={chatgpt:'chatgpt',gemini:'gemini',x:'x'}
@@ -182,6 +189,11 @@ async function readTest(ref,state) {
           group.append(img)
         }
         const meta=row('info',el('h4','','媒体 '+(i+1)))
+        if (import.meta.store && asset.kind==='video') {
+          const time=durationLabel(asset.duration)
+          const label=asset.variants.length?'可附静态封面':asset.posterUnavailable?'封面读取失败，仅附提示':'没有可用封面，仅附提示'
+          meta.append(sub('含视频'+(time?' · '+time:'')+' · '+label+'。图文版无法附加视频。'))
+        }
         if (asset.alt) {
           const alt=el('details','probeDetails')
           alt.append(el('summary','','图片说明'),el('p','resultText',asset.alt))
@@ -200,7 +212,8 @@ async function readTest(ref,state) {
       result.append(mediaGrid)
     }
     for (const t of item.warnings) result.append(warning(t))
-    if (!item.warnings.length && !item.assets.some(a=>a.problem)) result.append(el('p','note','已完成读取，未检测到缺失项。'))
+    if (!item.warnings.length && !item.assets.some(a=>a.problem)) result.append(el('p','note',
+      import.meta.store && item.assets.some(a=>a.kind==='video')?'附加时会提示 AI 仅根据已提供的文字和图片回答。':'已完成读取，未检测到缺失项。'))
     result.append(row('resultFoot',btn('清除测试资料',()=>clearTest(state),'link')))
     state.expiry=setTimeout(()=>{
       if (state.job!==id) return
@@ -239,7 +252,7 @@ function presentationSettings() {
   fallback.addEventListener('change',()=>{prefs.fallbackInline=fallback.checked;save()})
   const note=prefs.fallbackInline?'保留页面能接收的媒体，缺失项写入正文。上传失败仍会暂停。':'缺少文件入口时暂停，等你选择附加形式。'
   toggle.append(fallback,row('fallbackText',el('span','','页面不支持文件时，直接追加正文'),info(note)))
-  return row('formatSettings',row('formatTop',row('formatCopy',el('h3','','资料附加形式'),sub(explanation+'图片和视频单独附加。')),group),toggle)
+  return row('formatSettings',row('formatTop',row('formatCopy',el('h3','','资料附加形式'),sub(explanation+(import.meta.store?'图片和静态封面单独附加。':'图片和视频单独附加。'))),group),toggle)
 }
 function sendSettings() {
   const list=row('tierList')

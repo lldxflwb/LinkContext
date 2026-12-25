@@ -102,12 +102,73 @@ export function readArticle(id,showOriginal=true) {
     }
     return {url,alt}
   }
-  const candidates=main.querySelectorAll('a[href*="/photo/"],[data-testid="tweetPhoto"],[data-testid="videoPlayer"],[data-testid="videoComponent"],video,img[src*="pbs.twimg.com/media/"]')
+  // Read only metadata that the post already rendered. Never seek, play,
+  // change preload or create another player to discover the duration.
+  function durationOf(wrap,video) {
+    const valid=n=>Number.isFinite(n) && n>0 && n<86400
+    if (valid(video?.duration)) return Math.max(1,Math.round(video.duration))
+    const clock=s=>{
+      if (!/^(?:\d{1,2}:)?\d{1,2}:[0-5]\d$/.test(s)) return
+      const fields=s.split(':').map(Number)
+      if (fields.length===3 && fields[1]>59) return
+      const n=fields.reduce((t,f)=>t*60+f,0)
+      if (valid(n)) return n
+    }
+    const readouts='[data-testid="videoDuration"],[data-testid="video-duration"],[data-testid="videoTime"],[role="timer"],[aria-valuetext],span'
+    for (const el of [wrap,...wrap.querySelectorAll(readouts)]) {
+      if (!ownMedia(el)) continue
+      const label=(el.getAttribute('aria-valuetext')||el.textContent||'').trim()
+      // A solitary player counter often means elapsed or remaining time.
+      // Only accept explicitly marked totals or the total in a time pair.
+      const pair=label.match(/^\d{1,2}(?::\d{2}){1,2}\s*(?:\/|of|共)\s*(\d{1,2}(?::\d{2}){1,2})$/i)
+      const total=pair?.[1] || (/^video-?duration$/i.test(el.dataset.testid||'') ? label : '')
+      const seconds=clock(total)
+      if (seconds) return seconds
+    }
+    for (const el of [wrap,video,...wrap.querySelectorAll('[aria-label]')]) {
+      if (!el || !ownMedia(el)) continue
+      const label=el.getAttribute('aria-label')||''
+      const total=label.match(/(?:duration|时长|時長)\s*[:：]?\s*(\d{1,2}(?::\d{2}){1,2})(?![:\d])/i)
+      const seconds=clock(total?.[1]||'')
+      if (seconds) return seconds
+    }
+  }
+  const videoMarker='[data-testid="videoPlayer"],[data-testid="videoComponent"],video,img[src*="_video_thumb/"]'
+  function videoOf(node) {
+    const player=node.closest(videoMarker) || node.querySelector(videoMarker)
+    const anchor=node.closest('a[href*="/video/"]') || player?.closest('a[href*="/video/"]')
+    const numbered=anchor && findId(anchor.href)===id && /\/video\/[1-9]\d*\/?$/.test(anchor.pathname)
+    if (!player && !numbered) return null
+    if (player && !ownMedia(player)) return null
+    const base=player || node
+    const wrap=base.closest('[data-testid="videoComponent"]') || base.closest('[data-testid="tweetPhoto"]') ||
+      base.closest('[data-testid="videoPlayer"]') || (numbered && anchor) || base
+    const video=wrap.matches('video')?wrap:wrap.querySelector('video')
+    const safe=src=>/^https:\/\/pbs\.twimg\.com\/(?:media|ext_tw_video_thumb|amplify_video_thumb|tweet_video_thumb)\//i.test(src||'')
+    let poster=safe(video?.poster)?video.poster:''
+    if (!poster) {
+      for (const img of [wrap,...wrap.querySelectorAll('img,[style*="background"],[role=img]')]) {
+        if (!ownMedia(img)) continue
+        const src=img.matches('img') && [img.currentSrc,img.src,img.getAttribute('data-src')].find(safe)
+        const bg=(img.style.backgroundImage||getComputedStyle(img).backgroundImage).match(/url\(["']?(https:\/\/pbs\.twimg\.com\/[^"')\s]+)/i)?.[1]
+        if (src || safe(bg)) { poster=src||bg;break }
+      }
+    }
+    const asset={kind:'video',poster,duration:durationOf(wrap,video),alt:video?.getAttribute('aria-description')||''}
+    if (!import.meta.store) {
+      const src=video?.currentSrc||video?.src||''
+      asset.urls=/^https:\/\/video\.twimg\.com\//.test(src)?[src]:[]
+    }
+    return {key:numbered?'video:'+anchor.pathname:wrap,asset}
+  }
+  const candidates=main.querySelectorAll('a[href*="/photo/"],a[href*="/video/"],[data-testid="tweetPhoto"],img[src*="pbs.twimg.com/media/"],'+videoMarker)
   let missingPhoto=false
   for (const node of candidates) {
     if (!ownMedia(node)) continue
     const a=node.closest('a[href]')
     if (a && findId(a.href) && findId(a.href)!==id) continue
+    const clip=videoOf(node)
+    if (clip) { add(clip.key,clip.asset);continue }
     const number=photoNumber(node)
     if (number) {
       const key='photo:'+number
@@ -118,21 +179,12 @@ export function readArticle(id,showOriginal=true) {
       continue
     }
     if (!primary(node) || node.matches('a')) continue
-    const video=node.matches('video')?node:node.querySelector('video')
-    if (video || node.matches('[data-testid=videoComponent],[data-testid=videoPlayer]')) {
-      const wrap=node.closest('[data-testid=videoComponent],[data-testid=tweetPhoto]') || node
-      const poster=video?.poster||wrap.querySelector('img[src*="_video_thumb"]')?.src||''
-      const src=video?.currentSrc||video?.src||''
-      const url=/^https:\/\/video\.twimg\.com\//.test(src)?src:''
-      add(poster||url||wrap,{kind:'video',poster,urls:url?[url]:[],alt:video?.getAttribute('aria-description')||''})
-    } else {
-      if (node.querySelector('a[href*="/photo/"],[data-testid=videoComponent],[data-testid=videoPlayer]')) continue
-      const {url,alt}=photoData(node)
-      if (url) add(url.split('?')[0],{kind:'image',url,alt})
-      else if (node.matches('[data-testid=tweetPhoto]') && !node.closest('[data-testid=videoComponent],[data-testid=videoPlayer]')) {
-        missingPhoto=true
-        add(node,{kind:'image',url:'',alt})
-      }
+    if (node.querySelector('a[href*="/photo/"]')) continue
+    const {url,alt}=photoData(node)
+    if (url) add(url.split('?')[0],{kind:'image',url,alt})
+    else if (node.matches('[data-testid=tweetPhoto]')) {
+      missingPhoto=true
+      add(node,{kind:'image',url:'',alt})
     }
   }
   const numbered=[...main.querySelectorAll('a[href*="/photo/"]')].filter(ownMedia).map(photoNumber).filter(Boolean)
@@ -223,6 +275,7 @@ export function renderedPhoto(id,number) {
   const valid=url=>typeof url==='string' && /^https:\/\/pbs\.twimg\.com\/media\/[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9]+)?(?:[?:]|$)/.test(url) && url.length<=2048
   function visit(obj,depth=0) {
     if (!obj || typeof obj!=='object' || seen.has(obj) || depth>5 || seen.size>220) return
+    if (obj.type==='video' || obj.type==='animated_gif') return
     seen.add(obj)
     if (Array.isArray(obj)) {
       const exact=obj.filter(o=>o?.expanded_url?.split('?')[0]?.endsWith(suffix))

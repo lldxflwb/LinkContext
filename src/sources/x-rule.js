@@ -10,10 +10,12 @@ export function normalizeX(value) {
   return { id, url: 'https://x.com/' + handle + '/status/' + id }
 }
 
+export const imageOrigins=['https://publish.x.com/*','https://x.com/*','https://pbs.twimg.com/*']
+
 export const xRule = {
-  id: 'x', name: 'X / Twitter', version: '1.0.0', priority: 100,
+  id: 'x', name: 'X / Twitter', version: '1.2.0', priority: 100,
   scope: 'x.com、twitter.com · /用户名/status/数字 和 /i/web/status/数字',
-  origins: ['https://publish.x.com/*', 'https://x.com/*', 'https://pbs.twimg.com/*', 'https://video.twimg.com/*'],
+  origins: import.meta.store ? imageOrigins : [...imageOrigins,'https://video.twimg.com/*'],
   sampleUrl: 'https://x.com/jack/status/20',
   inputLabel: '测试帖子链接',
   placeholder: '粘贴 X 或 Twitter 帖子链接',
@@ -21,8 +23,8 @@ export const xRule = {
   purposes: {
     'x.com': '优先使用当前登录态，在非激活标签页核对主帖',
     'publish.x.com': '原帖加载超时后仅尝试公开摘要，需人工核对',
-    'pbs.twimg.com': '获取原图和视频封面',
-    'video.twimg.com': '下载可访问的 MP4，在本机制作取帧拼图'
+    'pbs.twimg.com': '获取原图和页面提供的静态封面',
+    ...import.meta.store ? {} : {'video.twimg.com': '下载可访问的 MP4，在本机制作取帧拼图'}
   },
   match: url => !!normalizeX(url),
   normalize: normalizeX

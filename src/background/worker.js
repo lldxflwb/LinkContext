@@ -20,7 +20,7 @@ chrome.alarms.onAlarm.addListener(async alarm=>{
     await purgeExpired()
     if (!jobs.size && !(await count())) {
       await chrome.alarms.clear('linkcontext-expire')
-      if (!jobs.size && await chrome.offscreen.hasDocument()) await chrome.offscreen.closeDocument().catch(()=>{})
+      if (!import.meta.store && !jobs.size && await chrome.offscreen.hasDocument()) await chrome.offscreen.closeDocument().catch(()=>{})
     }
   }
 })

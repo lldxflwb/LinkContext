@@ -10,5 +10,7 @@ test-results/
 *.pem
 *.key
 /LinkContext-Chrome.zip
+/LinkContext-Full.zip
+/LinkContext-Store.zip
 /LinkContext-Source.zip
 /SHA256SUMS.txt

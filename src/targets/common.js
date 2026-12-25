@@ -18,7 +18,7 @@ export function createTarget(meta,spec) {
     const inputs=fields.filter(el=>!el.matches(':disabled'))
     const types=spec.types.filter(type=>inputs.some(el=>supports(el,type)))
     const disabledTypes=spec.types.filter(type=>!types.includes(type) && fields.some(el=>supports(el,type)))
-    const video=spec.video.filter(fmt=>types.includes(fmt==='mp4'?'video/mp4':'image/jpeg'))
+    const video=import.meta.store?[]:spec.video.filter(fmt=>types.includes(fmt==='mp4'?'video/mp4':'image/jpeg'))
     const send=!!sendButton(ctx) && !ctx.editor.closest('dialog,[role="dialog"]')
     return {types,disabledTypes,video,maxFiles:spec.maxFiles,maxImage:limits.image,maxVideo:limits.video,maxText:60000,
       attach:types.length>0,send,ready:usable(sendButton(ctx)),text:ctx.editor.isContentEditable}
@@ -74,7 +74,7 @@ export function createTarget(meta,spec) {
       const summarize=el=>[el.localName,...['id','data-testid','type'].map(k=>el.getAttribute(k)).filter(v=>v && /^[a-z-]{1,50}$/i.test(v))].join(' · ')
       return {id:meta.id,found:true,caps,editor:spec.label,scope:ctx.root.localName,
         fields:fields.map(f=>[summarize(f),f.multiple?'多选':'单选',f.accept?f.accept.slice(0,90):'通用',f.matches('[hidden]')?'hidden':''].filter(Boolean).join(' · ')),inputs:fields.length,video:caps.video,button:sendButton(ctx)?summarize(sendButton(ctx)):'',
-        presentation:sample.presentation,notice:sample.notice,
+        presentation:sample.presentation,notice:[sample.notice,sample.videoNotice].filter(Boolean).join(' '),
         formats:sample.files.map(f=>forms[f.format]),issues:sample.issues,
         buttons:[...ctx.root.querySelectorAll('button')].filter(visible).map(summarize).slice(-10)}
     }

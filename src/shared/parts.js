@@ -10,7 +10,8 @@ export async function readFile(spec,signal,progress) {
     progress?.(1)
     return file
   }
-  if (!spec.bytes || spec.bytes>limits.video) throw Error('临时文件大小异常')
+  if (import.meta.store && (!['cover','original'].includes(spec.format) || !spec.mime?.startsWith('image/'))) throw Error('图文版仅支持图片与文档')
+  if (!Number.isSafeInteger(spec.bytes) || spec.bytes<=0 || spec.bytes>(import.meta.store || spec.mime?.startsWith('image/') ? limits.image : limits.video)) throw Error('临时文件大小异常')
   const parts=[]
   for (let offset=0;offset<spec.bytes;offset+=limits.part) {
     check(signal)

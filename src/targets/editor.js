@@ -111,7 +111,9 @@ export function fileInputs(root,includeDisabled=false) {
   return [...root.querySelectorAll('input[type=file]')].filter(e=>(includeDisabled || !e.matches(':disabled')) && !e.hasAttribute('webkitdirectory') && !e.hasAttribute('capture'))
 }
 export function supports(input,mime) {
-  const ext={'image/png':'.png','image/jpeg':'.jpg','video/mp4':'.mp4','image/webp':'.webp','image/gif':'.gif','text/markdown':'.md'}[mime]
+  const ext={'image/png':'.png','image/jpeg':'.jpg','image/webp':'.webp','image/gif':'.gif','text/markdown':'.md',
+    ...import.meta.store?{}:{'video/mp4':'.mp4'}}[mime]
+  if (import.meta.store && !ext) return false
   return !input.accept || input.accept.split(',').some(x=>{
     const part=x.trim().toLowerCase()
     return part==='*/*' || part===mime || (part===ext && !!ext) || (part==='.jpeg' && mime==='image/jpeg') || part===mime.split('/')[0]+'/*'
@@ -125,7 +127,8 @@ export function mediaFields(fields,mime) {
     const list=input.accept.toLowerCase().split(',').map(s=>s.trim()).filter(Boolean)
     if (!list.length) return 0
     if (mime==='text/markdown' && list.includes('.md')) return 3
-    if (list.every(t=>/^(image\/|video\/|\.(png|webp|jpe?g|gif|mp4|heic|mov)$)/.test(t))) return 3
+    const media=import.meta.store ? /^(image\/|video\/|\.(png|webp|jpe?g|gif|heic)$)/ : /^(image\/|video\/|\.(png|webp|jpe?g|gif|mp4|heic|mov)$)/
+    if (list.every(t=>media.test(t))) return 3
     if (list.includes(mime) || list.includes(mime.split('/')[0]+'/*')) return 2
     return 1
   }

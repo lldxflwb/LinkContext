@@ -87,11 +87,11 @@ export async function verifyReady(ctx,sendButton,baseline,file,signal,guard,time
       const chip=added[0]
       const named=includesFilename(chip.text,file.name)
       const doc=file.type==='text/markdown'
-      if (!named && (/(?:lc-\d+|post-\d+)-[\w-]+\.(?:jpg|webp|gif|png|mp4)/i.test(chip.text) ||
+      if (!named && (/(?:lc-\d+|post-\d+)-[\w-]+\.[a-z0-9]{2,5}\b/i.test(chip.text) ||
           (doc && /\.(?:md|txt|markdown)\b/i.test(chip.text)))) throw Error('新增附件与计划不一致，请核对 '+file.name)
       const media=chip.node.querySelector('img[src],video[src]')
       const matchedMedia=(file.type.startsWith('image/') && media?.matches('img') && media.complete && media.naturalWidth>0) ||
-        (file.type==='video/mp4' && media?.matches('video') && media.readyState>=1)
+        (!import.meta.store && file.type==='video/mp4' && media?.matches('video') && media.readyState>=1)
       // A local thumbnail plus a delete button can appear synchronously.
       // Require a server result, an explicit completion marker, or a busy
       // to ready transition in addition to verifying the new file.

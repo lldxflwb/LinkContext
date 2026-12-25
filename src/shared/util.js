@@ -38,7 +38,7 @@ export function formatDate(value) {
 export const uuid = () => crypto.randomUUID()
 export const isId = x => typeof x === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(x)
 export const MB = 1024*1024
-export const limits = { image: 20*MB, video: 96*MB, document: 8*MB, total: 128*MB, part: 384*1024, ttl: 15*60*1000, maxLinks: 8 }
+export const limits = { image: 20*MB, video: import.meta.store ? 0 : 96*MB, document: 8*MB, total: 128*MB, part: 384*1024, ttl: 15*60*1000, maxLinks: 8 }
 
 export async function rpc(type, params = {}) {
   let response

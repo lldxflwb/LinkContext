@@ -81,7 +81,7 @@ export async function fromTab(ref,signal,progress=()=>{},windowId) {
       report(data?.state||'blocked')
       if (data?.state==='original') {translationClicked=true;continue}
       if (data?.state!=='ready') continue
-      const snapshot=JSON.stringify([data.text,data.author,data.publishedAt,data.media.map(m=>[m.kind,m.url,m.poster]),data.quotes,data.warnings])
+      const snapshot=JSON.stringify([data.text,data.author,data.publishedAt,data.media.map(m=>[m.kind,m.url,m.poster,m.duration]),data.quotes,data.warnings])
       if (snapshot!==previous) { previous=snapshot; stable=Date.now(); continue }
       const videos=data.media.filter(a=>a.kind==='video')
       if (Date.now()-stable<(data.missingPhoto?1400:videos.length?1650:1000)) continue
@@ -97,7 +97,7 @@ export async function fromTab(ref,signal,progress=()=>{},windowId) {
           if (typeof r.result.alt==='string' && r.result.alt) m.alt=r.result.alt.slice(0,2000)
         }
       }
-      for (const [i,m] of videos.entries()) {
+      if (!import.meta.store) for (const [i,m] of videos.entries()) {
         check(signal)
         if (state.taken) throw stop('原帖已由你接管')
         if (m.urls.length) continue

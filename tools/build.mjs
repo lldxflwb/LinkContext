@@ -1,20 +1,47 @@
 import {build} from 'esbuild'
 import sharp from 'sharp'
-import {copyFile,readFile} from 'node:fs/promises'
+import {mkdir,readFile,writeFile} from 'node:fs/promises'
+import {dirname,join,relative} from 'node:path'
 import {sources,targets} from '../src/shared/registry.js'
+import {buildOptions,checkStoreFile,editions,filesFor,staticFiles,storeManifest} from './editions.mjs'
 
 const manifest=JSON.parse(await readFile('extension/manifest.json','utf8'))
+const pkg=JSON.parse(await readFile('package.json','utf8'))
 const sorted=list=>[...new Set(list)].sort().join('|')
-if (sorted(manifest.optional_host_permissions)!==sorted(sources.flatMap(r=>r.origins)) ||
+if (pkg.version!==manifest.version ||
+    sorted(manifest.optional_host_permissions)!==sorted(sources.flatMap(r=>r.origins)) ||
     sorted(manifest.host_permissions)!==sorted(targets.flatMap(r=>r.origins)) ||
     sorted(manifest.content_scripts[0].matches)!==sorted(manifest.host_permissions)) {
-  throw Error('规则与 manifest 的站点权限不一致')
+  throw Error('版本或站点权限与 manifest 不一致')
 }
-await copyFile('LICENSE','extension/LICENSE')
-await Promise.all(Object.entries(manifest.icons).map(([size,file])=>
-  sharp('extension/icons/mark.svg',{density:300}).resize(+size,+size).png().toFile('extension/'+file)))
-await build({entryPoints:{
-  worker:'src/background/worker.js',content:'src/content/index.js',
-  'options/index':'src/options/index.js','offscreen/index':'src/offscreen/index.js'
-},bundle:true,format:'iife',charset:'utf8',outdir:'extension',target:'chrome120',loader:{'.css':'text'},
-  define:{__LC_TEST__:'false'},legalComments:'none',logLevel:'info'})
+const requested=process.argv[2]
+const selected=editions.filter(e=>!requested || e.id===requested)
+if (!selected.length) throw Error('未知构建版本 '+requested)
+const icons=await Promise.all(Object.entries(manifest.icons).map(async([size,file])=>
+  [file,await sharp('extension/icons/mark.svg',{density:300}).resize(+size,+size).png().toBuffer()]))
+for (const {id,dir} of selected) {
+  const store=id==='store'
+  const entryPoints={worker:'src/background/worker.js',content:'src/content/index.js','options/index':'src/options/index.js'}
+  if (!store) entryPoints['offscreen/index']='src/offscreen/index.js'
+  const {outputFiles,metafile}=await build({...buildOptions(store),entryPoints,outdir:dir,write:false,metafile:true})
+  const files=new Map(icons)
+  for (const {path,contents} of outputFiles) files.set(relative(dir,path),Buffer.from(contents))
+  files.set('LICENSE',await readFile('LICENSE'))
+  if (store) {
+    for (const output of Object.values(metafile.outputs)) {
+      for (const [name,input] of Object.entries(output.inputs)) {
+        if (input.bytesInOutput && /src\/(offscreen\/|background\/offscreen\.js|sources\/x-video\.js)/.test(name)) throw Error('图文版不应包含视频模块 '+name)
+      }
+    }
+    files.set('manifest.json',Buffer.from(JSON.stringify(storeManifest(manifest),null,2)+'\n'))
+    for (const name of staticFiles) if (name!=='LICENSE') files.set(name,await readFile(join('extension',name)))
+    if (sorted([...files.keys()])!==sorted(filesFor(id))) throw Error('图文版构建文件清单不一致')
+    for (const [name,bytes] of files) if (!name.endsWith('.png')) checkStoreFile(name,bytes.toString())
+  }
+  for (const [name,bytes] of files) {
+    const path=join(dir,name)
+    await mkdir(dirname(path),{recursive:true})
+    if (!(await readFile(path).catch(()=>null))?.equals(bytes)) await writeFile(path,bytes)
+  }
+  console.log(dir,pkg.version,'built')
+}

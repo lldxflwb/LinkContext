@@ -8,6 +8,6 @@ export const chatgpt=createTarget(chatgptMeta,{
   button:'button[data-testid="send-button"],button#composer-submit-button,button[aria-label*="发送"],button[aria-label*="Send" i],button[type="submit"]',
   validButton:(btn,label)=>/send|发送|提交/i.test(label) || (btn.id==='composer-submit-button' && !label.trim()) || (btn.type==='submit' && /^(发送|send)$/i.test(btn.innerText.trim())),
   types:['image/jpeg','image/png','image/webp','image/gif','text/markdown'],
-  maxFiles:10,video:['frames'],
+  maxFiles:10,video:import.meta.store ? [] : ['frames'],
   sent:'[data-message-author-role="user"],[data-turn="user"]'
 })

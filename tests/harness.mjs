@@ -8,13 +8,14 @@ import {readFile,writeFile,mkdir,cp,rm,mkdtemp} from 'node:fs/promises'
 import {execFileSync} from 'node:child_process'
 import sharp from 'sharp'
 import {sourceDocument,fixtureIds} from './fixtures/x.mjs'
+import {buildOptions} from '../tools/editions.mjs'
 
-export async function harness({prod=false,profile='',debug=false,prodDir=resolve('extension'),templatePanel=false,scale=1,documentFor=sourceDocument,images=[]}={}) {
+export async function harness({prod=false,profile='',debug=false,store=false,prodDir=resolve(store?'extension-store':'extension'),templatePanel=false,scale=1,documentFor=sourceDocument,images=[]}={}) {
   const root=resolve('.work')
   await mkdir(root,{recursive:true})
   const dir=prod?prodDir:await mkdtemp(root+'/fixture-extension-')
   if(!prod) {
-    await cp('extension',dir,{recursive:true,filter:f=>!f.includes('_metadata')})
+    await cp(prodDir,dir,{recursive:true,filter:f=>!f.includes('_metadata')})
     const manifest=JSON.parse(await readFile(dir+'/manifest.json','utf8'))
     // Test-only pregrant. No synthetic browser permission prompt or remote sites.
     manifest.host_permissions.push(...manifest.optional_host_permissions,'https://chat.example.org/*','https://example.org/*')
@@ -23,24 +24,23 @@ export async function harness({prod=false,profile='',debug=false,prodDir=resolve
     await writeFile(dir+'/manifest.json',JSON.stringify(manifest))
     const entryPoints={content:'src/content/index.js',worker:'src/background/worker.js'}
     if (templatePanel) entryPoints['options/index']='src/options/index.js'
-    await build({entryPoints,bundle:true,format:'iife',charset:'utf8',outdir:dir,plugins:[registerTemplates],
-      target:'chrome120',loader:{'.css':'text'},define:{__LC_TEST__:'true'}})
+    await build({...buildOptions(store,true),entryPoints,outdir:dir,plugins:[registerTemplates]})
   }
   const fixture=await build({entryPoints:['tests/fixtures/page.js'],bundle:true,format:'iife',charset:'utf8',write:false})
   const script=fixture.outputFiles[0].text
   const css='body{background:#f6f8fa;font:15px/1.5 system-ui}input-area-v2,form{display:block;border-radius:18px;position:fixed;background:white;bottom:50px;left:calc(50% - 360px);width:min(720px,90vw);padding:12px;box-sizing:border-box}.ql-editor,.ProseMirror{white-space:pre-wrap;padding:8px;min-height:60px;max-height:280px;overflow:auto;outline:0}p{margin:0} [data-file-name]{display:inline-block;background:#f0f1f2;border-radius:8px;padding:8px;margin:3px}main{white-space:pre-wrap}.ql-clipboard{display:none}button{padding:5px 12px}'
   const html='<!doctype html><html lang="zh"><meta charset="utf-8"><style>'+css+'</style><body><script>'+script.replaceAll('</script','<\\/script')+'</script></body></html>'
   const mp=root+'/test-video.mp4'
-  try { await readFile(mp) } catch {
+  if (!store) try { await readFile(mp) } catch {
     execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-f','lavfi','-i','testsrc2=duration=4:size=640x360:rate=24','-c:v','libx264','-crf','16','-an','-pix_fmt','yuv420p','-movflags','+faststart','-y',mp])
   }
-  const video=await readFile(mp)
+  const video=store?null:await readFile(mp)
   const jpeg=await sharp({create:{width:560,height:360,channels:3,background:'#147565'}}).jpeg().toBuffer()
   const key=root+'/fixture-key.pem',cert=root+'/fixture-cert.pem'
   try { await readFile(key); await readFile(cert) } catch {
     execFileSync('openssl',['req','-new','-newkey','rsa:2048','-x509','-nodes','-days','2','-keyout',key,'-out',cert,'-subj','/CN=localhost'],{stdio:'ignore'})
   }
-  const visits=[],media=[],errors=[],unmatched=[],abstracts=[]
+  const visits=[],media=[],errors=[],unmatched=[],abstracts=[],videoRequests=[]
   const server=createServer({key:await readFile(key),cert:await readFile(cert)},async(req,res)=>{
     const u=new URL(req.url,'https://'+req.headers.host)
     const host=u.hostname
@@ -60,6 +60,10 @@ export async function harness({prod=false,profile='',debug=false,prodDir=resolve
     }
     if (host==='pbs.twimg.com' || host==='video.twimg.com') {
       if (req.headers['sec-fetch-dest']==='empty') media.push(u.href)
+      if (host==='video.twimg.com') {
+        videoRequests.push(u.href)
+        if (store) return respond('text/plain','Unexpected stream request',400)
+      }
       if(u.pathname.includes('not-a-photo')) return respond('image/jpeg','<html>untrusted</html>')
       const image=images[Number(u.pathname.match(/\/media\/demo(\d+)/)?.[1])-1]||jpeg
       return host.startsWith('video') ? respond('video/mp4',video) : respond('image/jpeg',image)
@@ -104,5 +108,5 @@ export async function harness({prod=false,profile='',debug=false,prodDir=resolve
     }
     return {page,editor,send,panel,read,draft,paste}
   }
-  return {context,worker,visits,media,errors,unmatched,abstracts,settings,newPage,optionsURL,video,jpeg}
+  return {context,worker,visits,media,errors,unmatched,abstracts,settings,newPage,optionsURL,video,jpeg,videoRequests}
 }
